@@ -109,6 +109,6 @@
 
 ## Next Session — Start Here
 1. Test everything on a real phone and laptop; list every error.
-2. Run `git pull origin main`, replace `edusync.html`, add `README.md`, then `git add .`, `git commit`, `git push`.
+2. Run `git pull origin main`, start the FastAPI demo, add `README.md`, then `git add .`, `git commit`, `git push`.
 3. Ask Claude to fix the bugs, then build the Jitsi video launcher and upload/post approval.
 4. Record the demo video and submit.

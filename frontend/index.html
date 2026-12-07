@@ -189,13 +189,30 @@ const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
 /* ========== 2. SERVICES ========== */
 const authService={
-  // Returns {user} or {error} with a friendly message
-  login(role,login,pw){
+  async login(role,login,pw){
     if(!login.trim()||!pw) return {error:"Enter both your ID and password."};
+    try{
+      const response=await fetch("/api/auth/login",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({role,login:login.trim(),password:pw})
+      });
+      if(response.ok){
+        const payload=await response.json();
+        sessionStorage.setItem("edusync-token",payload.token);
+        return {user:payload.user};
+      }
+      const problem=await response.json().catch(()=>({detail:"Unable to reach EduSync backend."}));
+      return {error:problem.detail||"That ID and password do not match."};
+    }catch(e){
+      return {error:"EduSync backend is unavailable. Start FastAPI, then try again."};
+    }
+    /*
     const u=DATA.users.find(x=>x.role===role&&x.login.toLowerCase()===login.trim().toLowerCase());
     if(!u||u.pw!==pw) return {error:"That ID and password don’t match for this role. Check the demo logins below."};
     if(u.status==="pending") return {error:"Your account is waiting for admin approval. Try again once it is approved."};
     return {user:u};
+    */
   }
 };
 
@@ -755,8 +772,8 @@ function render(){
   root.innerHTML=state.user?appView():loginView();
   if(!state.user){
     root.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>{state.role=b.dataset.role;state.error="";render();});
-    const go=()=>{
-      const r=authService.login(state.role,document.getElementById("lg").value,document.getElementById("pw").value);
+    const go=async()=>{
+      const r=await authService.login(state.role,document.getElementById("lg").value,document.getElementById("pw").value);
       if(r.error){state.error=r.error;document.getElementById("err").textContent=r.error;return;}
       state.user=r.user;state.tab="home";state.error="";render();
     };
@@ -764,7 +781,12 @@ function render(){
     root.querySelectorAll("input").forEach(i=>i.onkeydown=e=>{if(e.key==="Enter")go();});
   }else{
     root.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;state.msg="";AM.m="";BM.m="";render();window.scrollTo(0,0);});
-    document.getElementById("out").onclick=()=>{state.user=null;render();};
+    document.getElementById("out").onclick=async()=>{
+      const token=sessionStorage.getItem("edusync-token");
+      if(token)await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token}}).catch(()=>{});
+      sessionStorage.removeItem("edusync-token");
+      state.user=null;render();
+    };
     bindCampus(root);
     bindAcademic(root);
     bindPhase57(root);

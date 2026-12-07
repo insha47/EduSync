@@ -7,7 +7,15 @@ One platform for Students, Teachers and Admins: QR attendance, assignments, an A
 **Design:** see `ARCHITECTURE.md` · **Status:** see `Progress.md`
 
 ## Run it
-Open the live demo link, or double-click `edusync.html` (needs internet for fonts and the QR library).
+Open the live demo link, or run the FastAPI demo below (the frontend needs internet for fonts and the QR library).
+For the split frontend/backend demo:
+
+```powershell
+python -m pip install -r backend\requirements.txt
+python -m uvicorn backend.app:app --reload
+```
+
+Open `http://127.0.0.1:8000`. API docs are at `http://127.0.0.1:8000/docs`.
 Demo logins (password `demo123`): student `TY01`, teacher `sunita@edusync.demo`, admin `admin@edusync.demo`. `TY04` is pending until an admin approves it.
 
 ## What is in it
