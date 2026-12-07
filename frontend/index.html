@@ -1,22 +1,23 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-design="playful" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>EduSync</title>
-<meta name="theme-color" content="#4338CA">
+<meta name="theme-color" content="#F4F1FF">
 <meta name="description" content="EduSync: attendance, assignments, AI tutor and safe chat for campuses.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&family=Baloo+2:wght@600;700;800&display=swap">
 <style>
 :root{
   --bg:#F5F6FA; --surface:#FFFFFF; --ink:#101828; --muted:#5B6479; --line:#E3E6EF;
   --brand:#4338CA; --brand-ink:#FFFFFF; --ok:#0E7C5A; --warn:#B45309; --bad:#B42318; --tint:#EEF0FF;
   --shadow:0 1px 2px rgba(16,24,40,.05),0 6px 18px rgba(16,24,40,.05);
+  --hero:linear-gradient(135deg,#3730A3,#5B4FE0 60%,#7C6CF6);--btn:linear-gradient(135deg,var(--brand),#6B5CE7);--btn-shadow:0 6px 16px rgba(67,56,202,.22);--avatar:linear-gradient(135deg,var(--brand),#7C6CF6);--art:linear-gradient(150deg,#312E81,#4F46E5 55%,#7C6CF6);--art-ink:#4338CA;--barfill:linear-gradient(90deg,var(--brand),#7C6CF6);--rad:16px;--rad-s:12px;
   --font-head:"Bricolage Grotesque",system-ui,sans-serif; --font:"Figtree",system-ui,sans-serif;
   color-scheme:light; box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
@@ -48,15 +49,15 @@ header.top{display:flex;align-items:center;gap:10px;padding:10px 16px;background
 .icon-btn{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);background:var(--surface);border-radius:12px;cursor:pointer;padding:0}
 .icon-btn:hover{border-color:var(--brand)}
 .icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--brand),#7C6CF6);color:#fff;font-weight:700;font-size:.82rem;flex:none}
+.avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--avatar);color:#fff;font-weight:700;font-size:.82rem;flex:none}
 main{flex:1;padding:18px 16px 96px;max-width:900px;width:100%}
 main>h2:first-child{font-size:1.65rem;margin-bottom:2px}
-.hero{background:linear-gradient(135deg,#3730A3,#5B4FE0 60%,#7C6CF6);color:#fff;border-radius:20px;padding:22px;margin-bottom:14px;box-shadow:var(--shadow)}
+.hero{background:var(--hero);color:#fff;border-radius:calc(var(--rad) + 4px);padding:22px;margin-bottom:14px;box-shadow:var(--shadow)}
 .hero h2{color:#fff;font-size:1.6rem}.hero .muted{color:rgba(255,255,255,.86);margin:6px 0 0}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--rad);padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
 .card h3{font-size:1.05rem;margin-bottom:10px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px}
-.stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--rad);padding:16px;box-shadow:var(--shadow)}
 .stat b{display:block;font-family:var(--font-head);font-size:1.85rem;color:var(--brand);line-height:1.1}
 .stat span{color:var(--muted);font-size:.88rem}
 .row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
@@ -86,7 +87,7 @@ nav.bottom button[aria-current="page"]::before{content:"";position:absolute;top:
 }
 /* sign-in */
 .auth{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr)}
-.auth-art{background:linear-gradient(150deg,#312E81,#4F46E5 55%,#7C6CF6);color:#fff;padding:28px 22px 30px;--mark-ink:#4338CA}
+.auth-art{background:var(--art);color:#fff;padding:28px 22px 30px;--mark-ink:var(--art-ink)}
 .auth-art .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-head);font-weight:700;font-size:1.3rem}
 .auth-art .mark{color:#fff}
 .auth-art h1{font-size:1.7rem;margin:22px 0 8px;color:#fff}
@@ -108,17 +109,17 @@ nav.bottom button[aria-current="page"]::before{content:"";position:absolute;top:
 .tabs.two{grid-template-columns:repeat(2,1fr);margin:12px 0}
 /* forms + buttons */
 label{display:block;font-weight:600;font-size:.92rem;margin:14px 0 5px}
-input,textarea,select{width:100%;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:var(--surface);min-height:46px}
+input,textarea,select{width:100%;padding:11px 13px;border-radius:var(--rad-s);border:1px solid var(--line);background:var(--surface);min-height:46px}
 input:focus,textarea:focus,select:focus{border-color:var(--brand)}
 textarea{resize:vertical}
-.btn{width:100%;margin-top:16px;padding:12px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--brand),#6B5CE7);color:var(--brand-ink);font-weight:600;cursor:pointer;min-height:48px;box-shadow:0 6px 16px rgba(67,56,202,.22)}
+.btn{width:100%;margin-top:16px;padding:12px;border:0;border-radius:var(--rad-s);background:var(--btn);color:var(--brand-ink);font-weight:600;cursor:pointer;min-height:48px;box-shadow:var(--btn-shadow)}
 .btn:hover{filter:brightness(1.06)}
-.sbtn{border:1px solid var(--line);background:var(--surface);color:var(--brand);border-radius:12px;min-height:42px;padding:0 15px;cursor:pointer;font-weight:600}
+.sbtn{border:1px solid var(--line);background:var(--surface);color:var(--brand);border-radius:var(--rad-s);min-height:42px;padding:0 15px;cursor:pointer;font-weight:600}
 .sbtn:hover{border-color:var(--brand);background:var(--tint)}
 .sbtn[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
 .err{color:var(--bad);margin-top:10px;font-weight:500}.okm{color:var(--ok);margin-top:10px;font-weight:500}
 .hint{font-size:.88rem;color:var(--muted);margin-top:16px;padding:12px 14px;background:var(--tint);border-radius:12px}
-.bar{height:9px;border-radius:99px;background:var(--tint);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),#7C6CF6);border-radius:99px}
+.bar{height:9px;border-radius:99px;background:var(--tint);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--barfill);border-radius:99px}
 .chips{display:flex;gap:8px;margin:4px 0 14px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 15px;min-height:38px;cursor:pointer;font-weight:500}
 .chip[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
@@ -130,6 +131,28 @@ textarea{resize:vertical}
 code{background:var(--tint);padding:1px 6px;border-radius:6px}
 video{background:#000}
 @media (prefers-reduced-motion:no-preference){.card,.stat,.sbtn,.btn,.chip{transition:border-color .15s,background .15s,filter .15s}}
+/* ===== design options ===== */
+.dz{display:flex;gap:8px;flex-wrap:wrap}
+/* ===== fun designs ===== */
+
+:root[data-design="playful"]{--bg:#F4F1FF;--surface:#FFFFFF;--ink:#2B2350;--muted:#645E8C;--line:#E4DDFB;--brand:#6D28D9;--brand-ink:#FFFFFF;--tint:#EFE7FF;--ok:#0F8F6B;--warn:#B45309;--bad:#D1325A;--shadow:0 2px 0 rgba(109,40,217,.08),0 10px 24px rgba(109,40,217,.10);--hero:linear-gradient(135deg,#5B21B6,#9333EA 55%,#DB2777);--btn:linear-gradient(135deg,#7C3AED,#DB2777);--btn-shadow:0 8px 18px rgba(124,58,237,.35);--avatar:linear-gradient(135deg,#7C3AED,#DB2777);--art:linear-gradient(150deg,#4C1D95,#7C3AED 55%,#DB2777);--art-ink:#6D28D9;--barfill:linear-gradient(90deg,#7C3AED,#EC4899,#F59E0B);--font-head:"Baloo 2","Bricolage Grotesque",system-ui,sans-serif;--font:"Figtree",system-ui,sans-serif;--rad:24px;--rad-s:16px;color-scheme:light}
+:root[data-design="playful"][data-theme="dark"]{--bg:#15102B;--surface:#1F1844;--ink:#F4EFFF;--muted:#B7ABE0;--line:#342A66;--brand:#C4A6FF;--brand-ink:#1A1033;--tint:#2A2060;--ok:#5FE0B0;--warn:#FFC46B;--bad:#FF8FA8;--shadow:0 10px 26px rgba(0,0,0,.3);--hero:linear-gradient(135deg,#5B21B6,#9333EA 55%,#DB2777);--btn:linear-gradient(135deg,#B58CFF,#FF7AB8);--btn-shadow:0 8px 20px rgba(181,140,255,.3);--avatar:linear-gradient(135deg,#7C3AED,#DB2777);--art:linear-gradient(150deg,#2A1260,#5B21B6 55%,#B0236F);--art-ink:#5B21B6;--barfill:linear-gradient(90deg,#B58CFF,#FF7AB8,#FFC46B);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root[data-design="playful"]:not([data-theme="light"]){--bg:#15102B;--surface:#1F1844;--ink:#F4EFFF;--muted:#B7ABE0;--line:#342A66;--brand:#C4A6FF;--brand-ink:#1A1033;--tint:#2A2060;--ok:#5FE0B0;--warn:#FFC46B;--bad:#FF8FA8;--shadow:0 10px 26px rgba(0,0,0,.3);--hero:linear-gradient(135deg,#5B21B6,#9333EA 55%,#DB2777);--btn:linear-gradient(135deg,#B58CFF,#FF7AB8);--btn-shadow:0 8px 20px rgba(181,140,255,.3);--avatar:linear-gradient(135deg,#7C3AED,#DB2777);--art:linear-gradient(150deg,#2A1260,#5B21B6 55%,#B0236F);--art-ink:#5B21B6;--barfill:linear-gradient(90deg,#B58CFF,#FF7AB8,#FFC46B);color-scheme:dark}}
+.xp{margin-top:14px}.xp .meta b{color:#fff}.xp .small{color:rgba(255,255,255,.9)}
+.hero .bar{background:rgba(255,255,255,.28)}.hero .bar i{background:#fff}
+@media (prefers-reduced-motion:no-preference){
+  :root[data-design="playful"] :is(.btn,.sbtn,.chip,.icon-btn,.card,.stat){transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,border-color .15s,background .15s}
+  :root[data-design="playful"] :is(.btn,.sbtn,.chip):hover{transform:translateY(-2px) scale(1.03)}
+  :root[data-design="playful"] :is(.btn,.sbtn,.chip):active{transform:scale(.95)}
+  :root[data-design="playful"] :is(.card,.stat):hover{transform:translateY(-3px) rotate(-.4deg)}
+  :root[data-design="playful"] main>*{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+  :root[data-design="playful"] main>*:nth-child(2){animation-delay:.05s}:root[data-design="playful"] main>*:nth-child(3){animation-delay:.1s}:root[data-design="playful"] main>*:nth-child(4){animation-delay:.15s}:root[data-design="playful"] main>*:nth-child(n+5){animation-delay:.2s}
+  :root[data-design="playful"] nav.bottom button[aria-current="page"] svg{animation:pop .4s}
+  :root[data-design="playful"] .logo:hover .mark{animation:wiggle .5s}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}}
+  @keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+  @keyframes wiggle{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+}
 </style>
 </head>
 <body>
@@ -237,7 +260,7 @@ const NAV={
 };
 
 /* ========== 4. STATE ========== */
-const state={user:null,role:"student",tab:"home",error:"",campusTab:"feed",feedFilter:"all",msg:"",draft:"",draftType:"general"};
+const state={design:"playful",user:null,role:"student",tab:"home",error:"",campusTab:"feed",feedFilter:"all",msg:"",draft:"",draftType:"general"};
 
 /* ========== 5. SCREENS ========== */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -253,7 +276,7 @@ function ttRow(t,who){
 function studentHome(u){
   const cls=byId(DATA.classes,u.classId);
   const tt=DATA.timetable.filter(t=>t.classId===u.classId);
-  return `<div class="hero"><h2>Hi, ${esc(u.name.split(" ")[0])}</h2><p class="muted">${esc(cls.name)} · Behaviour score ${u.behaviour>=0?"+":""}${u.behaviour}</p></div>
+  return `<div class="hero"><h2>Hi, ${esc(u.name.split(" ")[0])}</h2><p class="muted">${esc(cls.name)} · Behaviour score ${u.behaviour>=0?"+":""}${u.behaviour}</p>${xpHtml(u)}</div>
   <div class="stats"><div class="stat"><b>${DATA.subjects.length}</b><span>Subjects</span></div><div class="stat"><b>${tt.length}</b><span>Lectures a week</span></div></div>
   <div class="card"><h3>Your timetable</h3>${tt.map(t=>ttRow(t,"student")).join("")}</div>`;
 }
@@ -503,8 +526,8 @@ function bindPhase57(root){
   const sel=root.querySelector("#tsub");if(sel)sel.onchange=()=>{TU={sid:sel.value,unit:"",topic:"",out:"",quiz:null,busy:false,err:"",ans:{}};render();};
   q("[data-topic]",b=>{const [un,t]=b.dataset.topic.split("|");TU={...TU,unit:un,topic:t,out:"",quiz:null,err:"",ans:{}};render();});
   q("[data-tm]",b=>runTutor(b.dataset.tm));
-  q("[data-st]",b=>{DATA.progress[u.id][tkey(TU.sid,TU.unit,TU.topic)]=b.dataset.st;render();});
-  q("[data-qa]",b=>{const [i,j]=b.dataset.qa.split("|");if(TU.ans[i]===undefined){TU.ans[i]=+j;render();}});
+  q("[data-st]",b=>{DATA.progress[u.id][tkey(TU.sid,TU.unit,TU.topic)]=b.dataset.st;render();if(b.dataset.st==="understood")celebrate();});
+  q("[data-qa]",b=>{const [i,j]=b.dataset.qa.split("|");if(TU.ans[i]===undefined){TU.ans[i]=+j;render();if(+j===TU.quiz[i].answer)celebrate();}});
   q("[data-ap]",b=>{const p=byId(DATA.users,b.dataset.ap);p.status="approved";
     if(p.role==="student"){p.classId="c1";p.behaviour=0;DATA.history[p.id]={};DATA.subjects.forEach(s=>DATA.history[p.id][s.id]={held:0,attended:0});DATA.progress[p.id]={};DATA.fees[p.id]={total:50000,paid:0,due:"2026-12-15"};}
     say("ok",p.name+" approved.");});
@@ -556,7 +579,7 @@ function chatView(u){
   <p class="muted small">Online now: ${esc(u.name)} (simulated presence). Messages are encrypted.</p>
   <div class="card">${msgs.map(m=>`<div class="row"><div><b>${esc(uname(m.uid))}</b> <span class="muted small">${esc(m.when)}</span><div>${esc(DEC[m.id]??"Decrypting…")}</div></div></div>`).join("")||'<p class="muted">No messages yet.</p>'}</div>
   <div class="card"><label for="cm">Message</label><input id="cm" maxlength="300" autocomplete="off"><button class="btn" id="csend">${CH.busy?"Checking…":"Send"}</button>${amHtml()}<p class="muted small"><span class="sim">Checked on your device before sending</span></p></div>
-  <div class="card"><h3>Encryption</h3><p class="muted small">Every message is encrypted with AES-GCM before it is stored. Latest message as stored: <code style="word-break:break-all">${last&&last.ct?esc(last.ct.slice(0,48))+"…":"none yet"}</code></p><span class="sim">Demo grade: the key lives in this page. Real end-to-end encryption between devices needs the Tier B server</span></div>`;
+  `;
 }
 function modView(){
   const fl=DATA.flags;
@@ -726,7 +749,7 @@ function bindBio(root){
 }
 function screen(){
   const u=state.user, item=NAV[u.role].find(n=>n[0]===state.tab)||NAV[u.role][0];
-  if(item[0]==="chat") return chatView(u).replace('<div class="card"><h3>Encryption</h3>',videoHtml(u)+'<div class="card"><h3>Encryption</h3>');
+  if(item[0]==="chat") return chatView(u)+videoHtml(u);
   if(item[0]==="mod") return modView();
   if(item[0]==="classes") return classesView(u);
   if(item[0]==="tutor") return tutorView(u);
@@ -744,6 +767,23 @@ function screen(){
 const MARK='<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M6 13l10-5 10 5-10 5z" style="fill:var(--mark-ink,#fff)"/><path d="M10 16.5v4.2c0 1.6 2.7 3 6 3s6-1.4 6-3v-4.2l-6 3z" style="fill:var(--mark-ink,#fff);opacity:.8"/></svg>';
 const ICON_THEME='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>';
 const ICON_OUT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg>';
+const FUN=["playful"]; // Candy is the official design; confetti is part of it
+function celebrate(){
+  if(!FUN.includes(state.design)||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const cols=["#FF5C93","#FFD23F","#22E4C9","#7C3AED","#4ADE80","#60A5FA"],cx=innerWidth/2,cy=innerHeight*0.35;
+  for(let i=0;i<28;i++){const d=document.createElement("i");d.setAttribute("aria-hidden","true");
+    d.style.cssText=`position:fixed;left:${cx}px;top:${cy}px;width:9px;height:14px;background:${cols[i%cols.length]};border-radius:2px;z-index:30;pointer-events:none`;
+    document.body.appendChild(d);
+    const a=Math.random()*Math.PI*2,v=120+Math.random()*220;
+    d.animate([{transform:"translate(0,0) rotate(0)",opacity:1},{transform:`translate(${Math.cos(a)*v}px,${Math.sin(a)*v+260}px) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:1100+Math.random()*500,easing:"cubic-bezier(.2,.7,.3,1)"}).onfinish=()=>d.remove();}
+}
+let LASTOK="";
+// XP: 1 per attended lecture, 5 per submission, 3 per understood topic, 2 per behaviour point. 50 XP per level.
+function xpOf(u){const hs=DATA.history[u.id]||{};let a=0;Object.values(hs).forEach(x=>a+=x.attended);
+  const subs=DATA.submissions.filter(s=>s.uid===u.id).length,us=Object.values(DATA.progress[u.id]||{}).filter(v=>v==="understood").length;
+  return Math.max(0,a+subs*5+us*3+(u.behaviour||0)*2);}
+function xpHtml(u){const xp=xpOf(u),lvl=1+Math.floor(xp/50),into=xp%50;
+  return `<div class="xp"><div class="meta"><b>Level ${lvl}</b><span class="small">${into} / 50 XP to Level ${lvl+1}</span></div><div class="bar" role="progressbar" aria-label="XP progress" aria-valuemin="0" aria-valuemax="50" aria-valuenow="${into}"><i style="width:${into*2}%"></i></div><span class="small">Earn XP by attending lectures, submitting on time and finishing syllabus topics.</span></div>`;}
 const ini=n=>n.replace(/^(Prof\.|Dr\.)\s*/,"").split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
 function loginView(){
   const labels={student:"Roll number",teacher:"Email",admin:"Email"};
@@ -770,6 +810,7 @@ function appView(){
 function render(){
   const root=document.getElementById("root");
   root.innerHTML=state.user?appView():loginView();
+  const okm=(AM.t==="ok"&&AM.m)||(BM.t==="ok"&&BM.m)||"";if(okm&&okm!==LASTOK)celebrate();LASTOK=okm;
   if(!state.user){
     root.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>{state.role=b.dataset.role;state.error="";render();});
     const go=async()=>{
