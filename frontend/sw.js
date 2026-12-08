@@ -1,6 +1,7 @@
 // EduSync service worker: makes the app installable and keeps it opening offline.
 // Network first (so updates appear), falls back to the saved copy when offline.
-const V = "edusync-v1";
+// It never touches /api/ calls, so private data is never saved on the device.
+const V = "edusync-v2";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)));
@@ -11,7 +12,7 @@ self.addEventListener("activate", e => {
   self.clients.claim();
 });
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
+  if (e.request.method !== "GET" || new URL(e.request.url).pathname.includes("/api/")) return;
   e.respondWith(
     fetch(e.request)
       .then(res => {
