@@ -1,462 +1,214 @@
-import hashlib
-import hmac
-import secrets
-import sqlite3
-from datetime import date, datetime, timezone
-from pathlib import Path
-from typing import Optional
+"""EduSync API. Run it from the backend folder:  uvicorn app:app --reload
+Then open http://127.0.0.1:8000  (the server also serves the ../frontend folder)."""
+import os
+from contextlib import asynccontextmanager
+from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-
-ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = ROOT / "data" / "edusync.db"
-FRONTEND = ROOT / "frontend"
+import core
 
 
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+@asynccontextmanager
+async def lifespan(_app):
+    core.init()
+    yield
 
 
-def db() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+app = FastAPI(title="EduSync API", version="2.0", lifespan=lifespan)
+ORIGINS = [o for o in os.environ.get("EDUSYNC_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",") if o]
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 
 
-def hash_password(password: str, salt: Optional[str] = None) -> str:
-    salt = salt or secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 100_000)
-    return f"{salt}${digest.hex()}"
+@app.middleware("http")
+async def safe_headers(request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "same-origin"
+    if request.url.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
-def verify_password(password: str, stored: str) -> bool:
-    if "$" not in stored:
-        return hmac.compare_digest(password, stored)
-    salt, expected = stored.split("$", 1)
-    actual = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 100_000).hex()
-    return hmac.compare_digest(actual, expected)
+@app.exception_handler(core.Fail)
+async def rule_broken(_request, e: core.Fail):
+    return JSONResponse(status_code=e.status, content={"detail": e.msg})
 
 
-def init_db() -> None:
-    with db() as connection:
-        connection.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL,
-                login TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                role TEXT NOT NULL CHECK(role IN ('student','teacher','admin')),
-                department TEXT,
-                status TEXT NOT NULL DEFAULT 'approved'
-            );
-            CREATE TABLE IF NOT EXISTS sessions (
-                token TEXT PRIMARY KEY,
-                user_id INTEGER NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-            CREATE TABLE IF NOT EXISTS subjects (
-                id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL,
-                code TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS attendance (
-                id INTEGER PRIMARY KEY,
-                student_id INTEGER NOT NULL,
-                subject_id INTEGER NOT NULL,
-                held INTEGER NOT NULL DEFAULT 0,
-                attended INTEGER NOT NULL DEFAULT 0,
-                UNIQUE(student_id, subject_id),
-                FOREIGN KEY(student_id) REFERENCES users(id) ON DELETE CASCADE,
-                FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
-            );
-            CREATE TABLE IF NOT EXISTS assignments (
-                id INTEGER PRIMARY KEY,
-                teacher_id INTEGER NOT NULL,
-                subject_id INTEGER NOT NULL,
-                title TEXT NOT NULL,
-                details TEXT,
-                due_date TEXT,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY(teacher_id) REFERENCES users(id) ON DELETE CASCADE,
-                FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
-            );
-            CREATE TABLE IF NOT EXISTS submissions (
-                id INTEGER PRIMARY KEY,
-                assignment_id INTEGER NOT NULL,
-                student_id INTEGER NOT NULL,
-                content TEXT NOT NULL,
-                submitted_at TEXT NOT NULL,
-                UNIQUE(assignment_id, student_id),
-                FOREIGN KEY(assignment_id) REFERENCES assignments(id) ON DELETE CASCADE,
-                FOREIGN KEY(student_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-            CREATE TABLE IF NOT EXISTS fees (
-                student_id INTEGER PRIMARY KEY,
-                total INTEGER NOT NULL,
-                paid INTEGER NOT NULL,
-                due_date TEXT NOT NULL,
-                FOREIGN KEY(student_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-            CREATE TABLE IF NOT EXISTS announcements (
-                id INTEGER PRIMARY KEY,
-                audience TEXT NOT NULL,
-                text TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-            """
-        )
-        count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        if count == 0:
-            users = [
-                ("Aarav Mehta", "TY01", "student", "CS", "approved"),
-                ("Diya Nair", "TY02", "student", "CS", "approved"),
-                ("Isha Rao", "TY04", "student", "CS", "pending"),
-                ("Prof. Sunita Kulkarni", "sunita@edusync.demo", "teacher", "CS", "approved"),
-                ("Admin Office", "admin@edusync.demo", "admin", "CS", "approved"),
-            ]
-            for name, login, role, department, status in users:
-                connection.execute(
-                    "INSERT INTO users(name,login,password_hash,role,department,status) VALUES(?,?,?,?,?,?)",
-                    (name, login, hash_password("demo123"), role, department, status),
-                )
-            subjects = [("Database Systems", "DBMS"), ("Operating Systems", "OS"), ("Computer Networks", "CN")]
-            connection.executemany("INSERT INTO subjects(name,code) VALUES(?,?)", subjects)
-            student_ids = [row[0] for row in connection.execute("SELECT id FROM users WHERE role='student' AND status='approved'").fetchall()]
-            subject_ids = [row[0] for row in connection.execute("SELECT id FROM subjects").fetchall()]
-            for student_id in student_ids:
-                for subject_id in subject_ids:
-                    connection.execute(
-                        "INSERT OR IGNORE INTO attendance(student_id,subject_id,held,attended) VALUES(?,?,?,?)",
-                        (student_id, subject_id, 20, 14),
-                    )
-            teacher_id = connection.execute("SELECT id FROM users WHERE login='sunita@edusync.demo'").fetchone()[0]
-            subject_id = subject_ids[0]
-            connection.execute(
-                "INSERT INTO assignments(teacher_id,subject_id,title,details,due_date,created_at) VALUES(?,?,?,?,?,?)",
-                (teacher_id, subject_id, "ER diagram for a library", "Draw the ER diagram and list the keys.", "2026-12-15", utc_now()),
-            )
-            student_id = student_ids[0]
-            connection.execute(
-                "INSERT INTO fees(student_id,total,paid,due_date) VALUES(?,?,?,?)",
-                (student_id, 50000, 50000, "2026-12-15"),
-            )
-            connection.execute(
-                "INSERT INTO announcements(audience,text,created_at) VALUES(?,?,?)",
-                ("all", "Welcome to EduSync. The semester fee deadline is 15 December.", utc_now()),
-            )
+def token_of(authorization: str = Header(default="")):
+    return authorization[7:] if authorization.lower().startswith("bearer ") else ""
 
 
-init_db()
-app = FastAPI(title="EduSync API", version="1.0.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+def current(token: str = Depends(token_of)):
+    return core.user_for_token(token)
 
 
-class LoginRequest(BaseModel):
-    role: str
-    login: str = Field(min_length=1)
-    password: str = Field(min_length=1)
+def need(*roles):
+    def dep(user=Depends(current)):
+        if user["role"] not in roles:
+            raise core.Fail(403, "You do not have access to that.")
+        return user
+    return dep
 
 
-class AssignmentRequest(BaseModel):
-    subject_id: int
-    title: str = Field(min_length=3)
-    details: str = ""
-    due_date: Optional[str] = None
+class LoginIn(BaseModel):
+    role: Literal["student", "teacher", "admin"]
+    login: str = Field(max_length=80)
+    password: str = Field(max_length=200)
 
 
-class SubmissionRequest(BaseModel):
-    content: str = Field(min_length=3)
+class SignupIn(BaseModel):
+    role: Literal["student", "teacher"]
+    name: str = Field(max_length=80)
+    login: str = Field(max_length=60)
+    password: str = Field(max_length=200)
+    class_id: str = Field(max_length=20)
 
 
-class PaymentRequest(BaseModel):
-    amount: int = Field(gt=0)
+class StartIn(BaseModel):
+    timetable_id: str = Field(max_length=20)
 
 
-class AnnouncementRequest(BaseModel):
-    audience: str = "all"
-    text: str = Field(min_length=5)
+class MarkIn(BaseModel):
+    session_id: str = Field(max_length=40)
+    code: str = Field(max_length=12)
 
 
-def current_user(authorization: Optional[str] = Header(default=None)) -> sqlite3.Row:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Login required")
-    token = authorization.removeprefix("Bearer ").strip()
-    with db() as connection:
-        row = connection.execute(
-            """
-            SELECT users.* FROM sessions
-            JOIN users ON users.id=sessions.user_id
-            WHERE sessions.token=?
-            """,
-            (token,),
-        ).fetchone()
-    if not row:
-        raise HTTPException(status_code=401, detail="Invalid or expired session")
-    return row
+class AssignIn(BaseModel):
+    subject_id: str = Field(max_length=20)
+    kind: str = Field(max_length=20)
+    title: str = Field(max_length=120)
+    details: str = Field(default="", max_length=500)
+    due: str = Field(default="", max_length=10)
 
 
-def require_role(user: sqlite3.Row, *roles: str) -> None:
-    if user["role"] not in roles:
-        raise HTTPException(status_code=403, detail="Not allowed")
+class SubmitIn(BaseModel):
+    content: str = Field(max_length=2000)
+
+
+class PayIn(BaseModel):
+    amount: int
+
+
+class NoticeIn(BaseModel):
+    audience: str = Field(max_length=10)
+    text: str = Field(max_length=300)
 
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "database": str(DB_PATH)}
+    return {"status": "ok"}
 
 
+# ----- accounts -----
 @app.post("/api/auth/login")
-def login(payload: LoginRequest):
-    if payload.role not in {"student", "teacher", "admin"}:
-        raise HTTPException(status_code=400, detail="Invalid role")
-    with db() as connection:
-        user = connection.execute(
-            "SELECT * FROM users WHERE lower(login)=lower(?) AND role=?",
-            (payload.login.strip(), payload.role),
-        ).fetchone()
-        if not user or not verify_password(payload.password, user["password_hash"]):
-            raise HTTPException(status_code=401, detail="ID and password do not match")
-        if user["status"] != "approved":
-            raise HTTPException(status_code=403, detail="Account is waiting for admin approval")
-        token = secrets.token_urlsafe(32)
-        connection.execute(
-            "INSERT INTO sessions(token,user_id,created_at) VALUES(?,?,?)",
-            (token, user["id"], utc_now()),
-        )
-    frontend_ids = {
-        "TY01": "u1",
-        "TY02": "u2",
-        "TY03": "u3",
-        "TY04": "u4",
-        "sunita@edusync.demo": "t1",
-        "rahul@edusync.demo": "t2",
-        "admin@edusync.demo": "a1",
-    }
-    frontend_user = {
-        "id": frontend_ids.get(user["login"], str(user["id"])),
-        "name": user["name"],
-        "login": user["login"],
-        "role": user["role"],
-        "department": user["department"],
-        "dept": user["department"],
-        "status": user["status"],
-        "behaviour": 4 if user["login"] == "TY01" else 2 if user["login"] == "TY02" else 0,
-        "classId": "c1" if user["role"] == "student" else None,
-    }
-    return {
-        "token": token,
-        "user": frontend_user,
-    }
+def login(b: LoginIn):
+    return core.login(b.role, b.login, b.password)
+
+
+@app.post("/api/auth/signup", status_code=201)
+def signup(b: SignupIn):
+    return core.signup(b.role, b.name, b.login, b.password, b.class_id)
 
 
 @app.post("/api/auth/logout")
-def logout(user: sqlite3.Row = Depends(current_user), authorization: Optional[str] = Header(default=None)):
-    token = authorization.removeprefix("Bearer ").strip()
-    with db() as connection:
-        connection.execute("DELETE FROM sessions WHERE token=?", (token,))
-    return {"status": "logged out"}
+def logout(token: str = Depends(token_of), _user=Depends(current)):
+    core.logout(token)
+    return {"ok": True}
 
 
 @app.get("/api/me")
-def me(user: sqlite3.Row = Depends(current_user)):
-    return {"id": user["id"], "name": user["name"], "login": user["login"], "role": user["role"], "department": user["department"], "dept": user["department"]}
-
-
-@app.get("/api/attendance")
-def attendance(user: sqlite3.Row = Depends(current_user)):
-    require_role(user, "student", "teacher", "admin")
-    with db() as connection:
-        if user["role"] == "student":
-            rows = connection.execute(
-                """
-                SELECT subjects.id, subjects.name, subjects.code, attendance.held, attendance.attended
-                FROM attendance JOIN subjects ON subjects.id=attendance.subject_id
-                WHERE attendance.student_id=?
-                """,
-                (user["id"],),
-            ).fetchall()
-        else:
-            rows = connection.execute(
-                """
-                SELECT users.id AS student_id, users.name, subjects.code,
-                       attendance.held, attendance.attended
-                FROM attendance
-                JOIN users ON users.id=attendance.student_id
-                JOIN subjects ON subjects.id=attendance.subject_id
-                ORDER BY users.name, subjects.code
-                """,
-            ).fetchall()
-    return [dict(row) for row in rows]
-
-
-@app.post("/api/attendance/mark")
-def mark_attendance(subject_id: int, code: str, user: sqlite3.Row = Depends(current_user)):
-    require_role(user, "student")
-    if len(code.strip()) != 6:
-        raise HTTPException(status_code=400, detail="Enter the 6-character attendance code")
-    with db() as connection:
-        row = connection.execute(
-            "SELECT held,attended FROM attendance WHERE student_id=? AND subject_id=?",
-            (user["id"], subject_id),
-        ).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Subject not found")
-        connection.execute(
-            "UPDATE attendance SET attended=attended+1 WHERE student_id=? AND subject_id=?",
-            (user["id"], subject_id),
-        )
-    return {"status": "present", "subject_id": subject_id}
-
-
-@app.get("/api/assignments")
-def assignments(user: sqlite3.Row = Depends(current_user)):
-    with db() as connection:
-        rows = connection.execute(
-            """
-            SELECT assignments.*, subjects.code AS subject_code, subjects.name AS subject_name
-            FROM assignments JOIN subjects ON subjects.id=assignments.subject_id
-            ORDER BY assignments.id DESC
-            """
-        ).fetchall()
-        result = []
-        for row in rows:
-            item = dict(row)
-            if user["role"] == "student":
-                submission = connection.execute(
-                    "SELECT content,submitted_at FROM submissions WHERE assignment_id=? AND student_id=?",
-                    (row["id"], user["id"]),
-                ).fetchone()
-                item["submission"] = dict(submission) if submission else None
-            else:
-                item["submissions"] = [
-                    dict(r) for r in connection.execute(
-                        """
-                        SELECT users.name, submissions.content, submissions.submitted_at
-                        FROM submissions JOIN users ON users.id=submissions.student_id
-                        WHERE submissions.assignment_id=?
-                        """,
-                        (row["id"],),
-                    ).fetchall()
-                ]
-            result.append(item)
-    return result
-
-
-@app.post("/api/assignments")
-def create_assignment(payload: AssignmentRequest, user: sqlite3.Row = Depends(current_user)):
-    require_role(user, "teacher", "admin")
-    with db() as connection:
-        cursor = connection.execute(
-            "INSERT INTO assignments(teacher_id,subject_id,title,details,due_date,created_at) VALUES(?,?,?,?,?,?)",
-            (user["id"], payload.subject_id, payload.title, payload.details, payload.due_date, utc_now()),
-        )
-        assignment_id = cursor.lastrowid
-    return {"id": assignment_id, "status": "created"}
-
-
-@app.post("/api/assignments/{assignment_id}/submit")
-def submit_assignment(assignment_id: int, payload: SubmissionRequest, user: sqlite3.Row = Depends(current_user)):
-    require_role(user, "student")
-    with db() as connection:
-        assignment = connection.execute("SELECT id FROM assignments WHERE id=?", (assignment_id,)).fetchone()
-        if not assignment:
-            raise HTTPException(status_code=404, detail="Assignment not found")
-        try:
-            connection.execute(
-                "INSERT INTO submissions(assignment_id,student_id,content,submitted_at) VALUES(?,?,?,?)",
-                (assignment_id, user["id"], payload.content, utc_now()),
-            )
-        except sqlite3.IntegrityError:
-            raise HTTPException(status_code=409, detail="Assignment already submitted")
-    return {"status": "submitted"}
-
-
-@app.get("/api/fees")
-def fees(user: sqlite3.Row = Depends(current_user)):
-    require_role(user, "student", "admin")
-    with db() as connection:
-        if user["role"] == "student":
-            row = connection.execute(
-                "SELECT fees.*, users.name FROM fees JOIN users ON users.id=fees.student_id WHERE student_id=?",
-                (user["id"],),
-            ).fetchone()
-            return dict(row) if row else None
-        rows = connection.execute(
-            "SELECT fees.*, users.name FROM fees JOIN users ON users.id=fees.student_id ORDER BY users.name"
-        ).fetchall()
-    return [dict(row) for row in rows]
-
-
-@app.post("/api/fees/{student_id}/payment")
-def record_payment(student_id: int, payload: PaymentRequest, user: sqlite3.Row = Depends(current_user)):
-    require_role(user, "admin")
-    with db() as connection:
-        fee = connection.execute("SELECT total,paid FROM fees WHERE student_id=?", (student_id,)).fetchone()
-        if not fee:
-            raise HTTPException(status_code=404, detail="Fee record not found")
-        remaining = fee["total"] - fee["paid"]
-        if payload.amount > remaining:
-            raise HTTPException(status_code=400, detail=f"Amount exceeds remaining balance of {remaining}")
-        connection.execute("UPDATE fees SET paid=paid+? WHERE student_id=?", (payload.amount, student_id))
-    return {"status": "recorded"}
-
-
-@app.get("/api/announcements")
-def announcements(user: sqlite3.Row = Depends(current_user)):
-    with db() as connection:
-        rows = connection.execute(
-            "SELECT * FROM announcements WHERE audience='all' OR audience=? ORDER BY id DESC",
-            (user["role"],),
-        ).fetchall()
-    return [dict(row) for row in rows]
-
-
-@app.post("/api/announcements")
-def create_announcement(payload: AnnouncementRequest, user: sqlite3.Row = Depends(current_user)):
-    require_role(user, "admin")
-    if payload.audience not in {"all", "student", "teacher"}:
-        raise HTTPException(status_code=400, detail="Invalid audience")
-    with db() as connection:
-        connection.execute(
-            "INSERT INTO announcements(audience,text,created_at) VALUES(?,?,?)",
-            (payload.audience, payload.text, utc_now()),
-        )
-    return {"status": "sent"}
+def me(user=Depends(current)):
+    return core.user_dict(user)
 
 
 @app.get("/api/users/pending")
-def pending_users(user: sqlite3.Row = Depends(current_user)):
-    require_role(user, "admin")
-    with db() as connection:
-        rows = connection.execute(
-            "SELECT id,name,login,role,department,status FROM users WHERE status='pending'"
-        ).fetchall()
-    return [dict(row) for row in rows]
+def pending(_admin=Depends(need("admin"))):
+    return core.pending_users()
 
 
 @app.post("/api/users/{user_id}/approve")
-def approve_user(user_id: int, user: sqlite3.Row = Depends(current_user)):
-    require_role(user, "admin")
-    with db() as connection:
-        result = connection.execute("UPDATE users SET status='approved' WHERE id=? AND status='pending'", (user_id,))
-        if result.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Pending account not found")
-    return {"status": "approved"}
+def approve(user_id: str, _admin=Depends(need("admin"))):
+    return core.approve(user_id)
 
 
-if FRONTEND.exists():
+@app.post("/api/users/{user_id}/reject")
+def reject(user_id: str, _admin=Depends(need("admin"))):
+    return core.reject(user_id)
+
+
+# ----- attendance -----
+@app.get("/api/attendance")
+def attendance(user=Depends(current)):
+    return core.attendance_for(user)
+
+
+@app.get("/api/attendance/open")
+def attendance_open(student=Depends(need("student"))):
+    return core.open_session_for(student)
+
+
+@app.post("/api/attendance/sessions", status_code=201)
+def attendance_start(b: StartIn, teacher=Depends(need("teacher"))):
+    return core.start_session(teacher, b.timetable_id)
+
+
+@app.get("/api/attendance/sessions/{sid}")
+def attendance_status(sid: str, teacher=Depends(need("teacher"))):
+    return core.session_status(teacher, sid)
+
+
+@app.post("/api/attendance/sessions/{sid}/close")
+def attendance_close(sid: str, teacher=Depends(need("teacher"))):
+    return core.close_session(teacher, sid)
+
+
+@app.post("/api/attendance/mark")
+def attendance_mark(b: MarkIn, student=Depends(need("student"))):
+    return core.mark(student, b.session_id, b.code)
+
+
+# ----- tasks, fees, announcements -----
+@app.get("/api/assignments")
+def assignments(user=Depends(current)):
+    return core.list_assignments(user)
+
+
+@app.post("/api/assignments", status_code=201)
+def assignment_create(b: AssignIn, teacher=Depends(need("teacher"))):
+    return core.create_assignment(teacher, b.subject_id, b.kind, b.title, b.details, b.due)
+
+
+@app.post("/api/assignments/{aid}/submit", status_code=201)
+def assignment_submit(aid: str, b: SubmitIn, student=Depends(need("student"))):
+    return core.submit(student, aid, b.content)
+
+
+@app.get("/api/fees")
+def fees(user=Depends(need("student", "admin"))):
+    return core.fee_rows(user)
+
+
+@app.post("/api/fees/{student_id}/payment")
+def fee_payment(student_id: str, b: PayIn, _admin=Depends(need("admin"))):
+    return core.record_payment(student_id, b.amount)
+
+
+@app.get("/api/announcements")
+def notices(user=Depends(current)):
+    return core.announcements(user)
+
+
+@app.post("/api/announcements", status_code=201)
+def notice_add(b: NoticeIn, _admin=Depends(need("admin"))):
+    return core.add_announcement(b.audience, b.text)
+
+
+# The website itself: serve ../frontend after the API routes so /api/* always wins.
+FRONTEND = core.ROOT / "frontend"
+if FRONTEND.is_dir():
     app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
