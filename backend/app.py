@@ -1,3 +1,4 @@
+
 """EduSync API. Run it from the backend folder:  uvicorn app:app --reload
 Then open http://127.0.0.1:8000  (the server also serves the ../frontend folder)."""
 import os
