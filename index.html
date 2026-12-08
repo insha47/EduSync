@@ -754,7 +754,8 @@ function bioHtml(u){
 function bindBio(root){
   const u=state.user,q=(s,fn)=>root.querySelectorAll(s).forEach(b=>b.onclick=()=>fn(b));
   const say=(t,m)=>{BM={t,m};render();};
-  const run=async(fn,ok)=>{try{await fn();say("ok",ok);}catch(e){say("err",e.name==="NotAllowedError"?"Permission was refused or the prompt was cancelled.":(e.message||"That did not work."));}};
+  const why=e=>({NotAllowedError:"The fingerprint or camera prompt was cancelled, timed out or blocked. If you are inside the Claude page, open the GitHub Pages link instead. Also check that this device has a screen lock or fingerprint set up.",SecurityError:"This page is not allowed to use this feature. Open the https GitHub Pages link in Chrome or Safari.",NotSupportedError:"This device or browser does not support fingerprint sign-in here.",InvalidStateError:"This device is already set up. Try the verify button.",NotFoundError:"No camera was found."}[e.name]||e.message||"That did not work.");
+  const run=async(fn,ok)=>{try{await fn();say("ok",ok);}catch(e){say("err",why(e));}};
   q("[data-face]",b=>{
     if(b.dataset.face==="del"){faceStore.del(u.id);return say("ok","Face data deleted.");}
     if(!root.querySelector("#fcons").checked)return say("err","Tick the consent box first.");
