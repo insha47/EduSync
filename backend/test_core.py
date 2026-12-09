@@ -206,3 +206,17 @@ def test_announcements_by_audience():
     core.add_announcement("teacher", "Staff meeting on Friday")
     assert len(core.announcements(user("u1"))) == 1 and len(core.announcements(user("t1"))) == 2
     fails(core.add_announcement, 400, "all", "hi")
+
+
+def test_database_from_an_older_version_is_moved_aside():
+    import sqlite3
+    core.DB_PATH.unlink()
+    old = sqlite3.connect(core.DB_PATH)
+    old.execute("CREATE TABLE users(id TEXT, login TEXT, role TEXT, password_hash TEXT)")
+    old.execute("INSERT INTO users VALUES('x','TY01','student','old')")
+    old.commit(); old.close()
+    core.init()                                             # must not keep the stale users
+    assert core.login("student", "BSCIT01", "demo123")["user"]["name"] == "Insha Budhani"
+    assert core.DB_PATH.with_suffix(".old.db").exists()
+    core.init()                                             # a current database is left alone
+    assert core.login("student", "BSCIT01", "demo123")["token"]

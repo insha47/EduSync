@@ -18,6 +18,7 @@ DB_PATH = Path(os.environ.get("EDUSYNC_DB", ROOT / "data" / "edusync.db"))
 WINDOW = 20          # seconds a QR code stays valid
 SESSION_HOURS = 8    # how long a sign-in lasts
 MAX_FAILS = 5        # wrong passwords allowed per 10 minutes for one login
+SCHEMA_VERSION = 2   # raise this when the tables change; older databases are moved aside
 KINDS = ("assignment", "note", "pyq")
 FAILS = {}           # login -> list of failure times (in memory)
 
@@ -106,8 +107,17 @@ def init(reset=False):
     except the admin, which uses EDUSYNC_ADMIN_PASSWORD when that is set."""
     if reset and DB_PATH.exists():
         DB_PATH.unlink()
+    if DB_PATH.exists():
+        old = sqlite3.connect(DB_PATH)
+        try:
+            version = old.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            old.close()
+        if version != SCHEMA_VERSION:   # a database from an older EduSync: keep it aside and start fresh
+            DB_PATH.replace(DB_PATH.with_suffix(".old.db"))
     with db() as c:
         c.executescript(SCHEMA)
+        c.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         if c.execute("SELECT COUNT(*) FROM users").fetchone()[0]:
             return
         demo = hash_pw("demo123")
