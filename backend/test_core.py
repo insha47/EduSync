@@ -47,7 +47,8 @@ def test_courses_subjects_and_teachers():
     assert ("BAMMC", "IKS", "Prof. Sunita Kulkarni") in got and ("BAMMC", "Business Statistics", "Prof. Meena Mehta") in got
     assert ("MBBS", "Surgical Implementation", "Prof. Zoya Shaikh") in got and ("MBBS", "Physiology", "Prof. Samiya Shaikh") in got
     assert ("BA", "Communication Skills", "Prof. Sunita Kulkarni") in got and ("BA", "English", "Prof. Iqra Shaikh") in got
-    students = {r["name"]: r["class_id"] for r in core.db().execute("SELECT * FROM users WHERE role='student'")}
+    with core.db() as c:
+        students = {r["name"]: r["class_id"] for r in c.execute("SELECT * FROM users WHERE role='student'")}
     assert students == {"Insha Budhani": "c1", "Zufisha Khan": "c4", "Tushti Koli": "c3", "Amatullah Hussain": "c2"}
 
 

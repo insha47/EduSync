@@ -11,6 +11,7 @@ import re
 import secrets
 import sqlite3
 import time
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
@@ -57,12 +58,22 @@ def today():
     return date.today().isoformat()
 
 
+@contextmanager
 def db():
+    """Open the database, save on success, undo on error, and always CLOSE it.
+    (sqlite's own 'with' leaves the file open, which Windows will not let you move or delete.)"""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def hash_pw(password, salt=None):
