@@ -76,3 +76,20 @@ def test_teacher_cannot_post_to_another_teachers_subject():
     r = client.post("/api/assignments", headers=sign_in("teacher", "feba@edusync.demo"),
                     json={"subject_id": "s1", "kind": "note", "title": "Not my subject"})
     assert r.status_code == 403
+
+
+def test_tutor_needs_a_student_and_a_key():
+    body = {"subject_id": "s1", "unit": "Unit1", "topic": "ER model", "mode": "explain"}
+    assert client.post("/api/tutor", json=body).status_code == 401
+    assert client.post("/api/tutor", headers=sign_in("teacher", "sushma@edusync.demo"), json=body).status_code == 403
+    core.llm_call = lambda messages, json_mode=False: "Here is an explanation."
+    try:
+        r = client.post("/api/tutor", headers=sign_in("student", "BSCIT01"), json=body)
+        assert r.status_code == 200 and r.json() == {"text": "Here is an explanation."}
+        other = dict(body, subject_id="s9", unit="Unit1", topic="Upper limb")
+        assert client.post("/api/tutor", headers=sign_in("student", "BSCIT01"), json=other).status_code == 403
+    finally:
+        core.llm_call = ORIGINAL_LLM
+
+
+ORIGINAL_LLM = core.llm_call
