@@ -1,3 +1,4 @@
+
 """EduSync API. Run it from the backend folder:  uvicorn app:app --reload
 Then open http://127.0.0.1:8000  (the server also serves the ../frontend folder)."""
 import os
@@ -10,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-import core
+import backend.core as core
 
 
 @asynccontextmanager
@@ -92,14 +93,6 @@ class SubmitIn(BaseModel):
 
 class PayIn(BaseModel):
     amount: int
-
-
-class TutorIn(BaseModel):
-    subject_id: str = Field(max_length=20)
-    unit: str = Field(max_length=20)
-    topic: str = Field(max_length=80)
-    mode: Literal["explain", "quiz", "ask"]
-    question: str = Field(default="", max_length=300)
 
 
 class NoticeIn(BaseModel):
@@ -204,11 +197,6 @@ def fees(user=Depends(need("student", "admin"))):
 @app.post("/api/fees/{student_id}/payment")
 def fee_payment(student_id: str, b: PayIn, _admin=Depends(need("admin"))):
     return core.record_payment(student_id, b.amount)
-
-
-@app.post("/api/tutor")
-def tutor(b: TutorIn, student=Depends(need("student"))):
-    return core.tutor(student, b.subject_id, b.unit, b.topic, b.mode, b.question)
 
 
 @app.get("/api/announcements")

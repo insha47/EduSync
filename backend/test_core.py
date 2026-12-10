@@ -1,7 +1,7 @@
 """Tests for the EduSync rules. They need only Python, no web framework: pytest backend/test_core.py"""
 import pytest
 
-import core
+import backend.core as core
 
 ORIGINAL_LLM = core.llm_call
 
