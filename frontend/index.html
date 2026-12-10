@@ -153,11 +153,25 @@ video{background:#000}
   @keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
   @keyframes wiggle{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
 }
+.sec{margin:18px 0 8px;font-size:1.05rem}
+.more{display:none}
+.scrim{position:fixed;inset:0;background:rgba(10,8,30,.45);z-index:8}
+.drawer{position:fixed;top:0;bottom:0;left:0;width:280px;max-width:84vw;background:var(--surface);z-index:9;padding:20px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow);padding-top:calc(20px + env(safe-area-inset-top,0px))}
+.drawer button{display:flex;align-items:center;gap:12px;border:0;background:none;min-height:48px;padding:0 14px;border-radius:12px;font-size:1rem;cursor:pointer;color:var(--ink)}
+.drawer button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.drawer button[aria-current="page"]{background:var(--tint);color:var(--brand);font-weight:600}
+.side-brand2{display:flex;align-items:center;gap:10px;font-family:var(--font-head);font-size:1.3rem;padding:4px 8px 14px}
+.media{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.media img,.media video{width:100%;max-height:320px;object-fit:cover;border-radius:12px}
+.reacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.cmt{padding:8px 0;border-top:1px solid var(--line)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin-right:8px}.dot.on{background:var(--ok)}
+details summary{cursor:pointer;min-height:32px}
+@media (min-width:900px){.more{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:12px}.more-h{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:0 14px 4px}.menu,.drawer,.scrim{display:none!important}}
 </style>
 </head>
 <body>
 <div id="root"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
 <script>
 /* ========== 1. MOCK DATA (Phase 1) ========== */
@@ -231,7 +245,14 @@ const studentsOf=cid=>DATA.users.filter(x=>x.role==="student"&&x.status==="appro
 function channelsFor(u){
   const cls=u.role==="student"?[u.classId]:[...new Set(DATA.timetable.filter(t=>t.teacherId===u.id).map(t=>t.classId))];
   const ch=cls.map(c=>({id:"class:"+c,name:u.role==="student"?"Class group":byId(DATA.classes,c).name+" group"}));
-  ch.push({id:"common",name:"Common room"});if(u.role==="teacher")ch.push({id:"tcom",name:"Teacher community"});return ch;}
+  if(u.role==="student")ch.push({id:"common",name:"Common room"});
+  if(u.role==="teacher")ch.push({id:"tcom",name:"Teacher community"});
+  return ch;}
+function membersOf(ch){
+  if(ch==="tcom")return DATA.users.filter(x=>x.role==="teacher"&&x.status==="approved");
+  if(ch==="common")return DATA.users.filter(x=>x.role==="student"&&x.status==="approved");
+  const cid=ch.split(":")[1],tids=new Set(DATA.timetable.filter(t=>t.classId===cid).map(t=>t.teacherId));
+  return [...DATA.users.filter(x=>tids.has(x.id)),...studentsOf(cid)];}
 const byId=(list,id)=>list.find(x=>x.id===id);
 const subj=id=>byId(DATA.subjects,id);
 const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -287,6 +308,7 @@ const authService={
 /* ========== 3. NAV CONFIG ========== */
 const ico=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const I={
+  folder:ico('<path d="M3 6h6l2 2h10v11H3z"/>'),
   home:ico('<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
   check:ico('<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),
   doc:ico('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>'),
@@ -299,13 +321,13 @@ const I={
   star:ico('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>')
 };
 const NAV={
-  student:[["home","Home",I.home,0],["att","Attendance",I.check,2],["work","Tasks",I.doc,4],["tutor","Tutor",I.spark,5],["campus","Campus",I.star,8],["chat","Chat",I.chat,6]],
-  teacher:[["home","Home",I.home,0],["classes","Classes",I.users,3],["att","Attendance",I.check,3],["work","Tasks",I.doc,4],["campus","Campus",I.star,8],["chat","Chat",I.chat,6]],
-  admin:[["home","Home",I.home,0],["appr","Approvals",I.check,7],["fees","Fees",I.coin,7],["bcast","Broadcast",I.mega,7],["mod","Reports",I.flag,7],["campus","Campus",I.star,8]]
+  student:[["home","Home",I.home,0],["att","Attendance",I.check,2],["campus","Campus",I.star,8],["chat","Chat",I.chat,6],["work","Tasks",I.doc,4,1],["tutor","Tutor",I.spark,5,1],["docs","Documents",I.folder,9,1]],
+  teacher:[["home","Home",I.home,0],["att","Attendance",I.check,3],["campus","Campus",I.star,8],["chat","Chat",I.chat,6],["classes","Classes",I.users,3,1],["work","Tasks",I.doc,4,1]],
+  admin:[["home","Home",I.home,0],["people","People",I.users,9],["appr","Approvals",I.check,7],["fees","Fees",I.coin,7],["bcast","Broadcast",I.mega,7,1],["docs","Documents",I.folder,9,1],["mod","Reports",I.flag,7,1]]
 };
 
 /* ========== 4. STATE ========== */
-const state={design:"playful",mode:"signin",notice:"",f:{},sc:"",user:null,role:"student",tab:"home",error:"",campusTab:"feed",feedFilter:"all",msg:"",draft:"",draftType:"general"};
+const state={design:"playful",menu:false,draftMedia:[],openCmt:"",mode:"signin",notice:"",f:{},sc:"",user:null,role:"student",tab:"home",error:"",campusTab:"feed",feedFilter:"all",msg:"",draft:"",draftType:"general"};
 
 /* ========== 5. SCREENS ========== */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -333,29 +355,48 @@ function teacherHome(u){
   <div class="card"><h3>Who teaches what</h3>${tt.map(t=>ttRow(t,"teacher")).join("")}</div>`;
 }
 function adminHome(u){
-  const pend=DATA.users.filter(x=>x.status==="pending");
-  const c=r=>DATA.users.filter(x=>x.role===r).length;
+  const pend=DATA.users.filter(x=>x.status==="pending"),c=r=>DATA.users.filter(x=>x.role===r).length;
+  const subs=DATA.classes.map(cl=>`<div class="card"><h3>${esc(cl.name)} <span class="tag">${esc(cl.dept)}</span></h3>${subsOf(cl.id).map(s=>`<div class="row"><b>${esc(s.name)}</b><span class="muted">${esc(uname(s.teacherId))}</span></div>`).join("")}</div>`).join("");
   return `<div class="hero"><h2>Admin overview</h2><p class="muted">${esc(u.name)}</p></div>
   <div class="stats"><div class="stat"><b>${c("student")}</b><span>Students</span></div><div class="stat"><b>${c("teacher")}</b><span>Teachers</span></div><div class="stat"><b>${pend.length}</b><span>Waiting for approval</span></div></div>
+  <h3 class="sec">Subjects and teachers</h3>${subs}
   <div class="card"><h3>Pending accounts</h3>${pend.length?pend.map(p=>`<div class="row"><span>${esc(p.name)}</span><span class="muted">${p.role}</span></div>`).join(""):'<p class="muted">Nothing waiting.</p>'}</div>`;
+}
+function peopleView(){
+  const stu=DATA.users.filter(x=>x.role==="student"&&x.status==="approved"),tea=DATA.users.filter(x=>x.role==="teacher"&&x.status==="approved");
+  const avg=x=>{const hs=Object.values(DATA.history[x.id]||{}),a=hs.reduce((s,y)=>s+y.attended,0),t=hs.reduce((s,y)=>s+y.held,0);return t?Math.round(a/t*100)+"%":"No lectures yet";};
+  return `<h2>People</h2><h3 class="sec">Students (${stu.length})</h3>${stu.map(x=>{const f=DATA.fees[x.id];return `<div class="card"><div class="meta"><b>${esc(x.name)}</b><span class="tag">${esc(byId(DATA.classes,x.classId).name)}</span></div>
+  <div class="row"><span class="muted">Roll number</span><span>${esc(x.login)}</span></div><div class="row"><span class="muted">Department</span><span>${esc(x.dept||"")}</span></div>
+  <div class="row"><span class="muted">Attendance</span><span>${avg(x)}</span></div><div class="row"><span class="muted">Behaviour score</span><span>${(x.behaviour||0)>=0?"+":""}${x.behaviour||0}</span></div>
+  <div class="row"><span class="muted">Fees</span><span>${f?feeStatus(f):"No record"}</span></div></div>`}).join("")}
+  <h3 class="sec">Teachers (${tea.length})</h3>${tea.map(x=>{const ss=DATA.subjects.filter(s=>s.teacherId===x.id);return `<div class="card"><div class="meta"><b>${esc(x.name)}</b><span class="tag">${esc(x.dept||"")}</span></div>
+  <div class="row"><span class="muted">Email</span><span>${esc(x.login)}</span></div><div class="row"><span class="muted">Teaches</span><span style="text-align:right">${ss.length?ss.map(s=>esc(s.short)+" ("+esc(byId(DATA.classes,s.classId).name)+")").join(", "):"No lectures yet"}</span></div></div>`}).join("")}`;
 }
 /* ===== CAMPUS: feed + clubs ===== */
 const BAD=/\b(idiot|stupid|hate you|shut up|damn)\b/i; // simulated word filter; real moderation is Phase 6
 const TYPES={event:"Event",achievement:"Achievement",general:"Update"};
+const mediaHtml=m=>!m||!m.length?"":`<div class="media">${m.map(x=>x.t==="video"?`<video controls playsinline preload="metadata" src="${x.url}"></video>`:`<img src="${x.url}" alt="${esc(x.name)}">`).join("")}</div>`;
+const pickMedia=files=>[...files].filter(f=>/^(image|video)\//.test(f.type)&&f.size<=25e6).slice(0,4).map(f=>({t:f.type.startsWith("video")?"video":"image",url:URL.createObjectURL(f),name:f.name}));
 const uname=id=>(byId(DATA.users,id)||{name:"Unknown"}).name;
 const today=()=>new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short"});
 function feedHtml(u){
   const f=state.feedFilter, posts=DATA.posts.filter(p=>f==="all"||p.type===f);
   const chips=[["all","All"],["event","Events"],["achievement","Achievements"]].map(([k,v])=>`<button class="chip" data-filter="${k}" aria-pressed="${f===k}">${v}</button>`).join("");
+  const card=p=>{const L=p.likes||[],D=p.dislikes||[],C=p.comments||[];
+    return `<div class="card"><div class="meta"><span><b>${esc(uname(p.authorId))}</b> <span class="muted small">${esc(byId(DATA.users,p.authorId).role)}</span></span><span class="muted small">${esc(p.when)}</span></div><span class="tag ${p.type==="achievement"?"ach":""}">${TYPES[p.type]}</span><p>${esc(p.body)}</p>${mediaHtml(p.media)}
+    <div class="reacts"><button class="sbtn" data-like="${p.id}" aria-pressed="${L.includes(u.id)}">Like ${L.length}</button><button class="sbtn" data-dislike="${p.id}" aria-pressed="${D.includes(u.id)}">Dislike ${D.length}</button><button class="sbtn" data-cmt="${p.id}" aria-pressed="${state.openCmt===p.id}">Comments ${C.length}</button></div>
+    ${state.openCmt===p.id?`<div>${C.map(c=>`<div class="cmt"><b>${esc(uname(c.uid))}</b> <span class="muted small">${esc(c.when)}</span><div>${esc(c.text)}</div></div>`).join("")}<label for="cin">Add a comment</label><input id="cin" maxlength="200" autocomplete="off"><button class="sbtn" data-cpost="${p.id}" style="margin-top:8px">Send comment</button></div>`:""}</div>`;};
   return `<div class="card"><h3>Share with campus</h3>
   <label for="pt">What are you sharing?</label>
   <select id="pt">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${state.draftType===k?"selected":""}>${v}</option>`).join("")}</select>
   <label for="pb">Your post</label>
   <textarea id="pb" rows="3" maxlength="400" placeholder="Hackathon this Saturday, or our team won the inter-college quiz">${esc(state.draft)}</textarea>
+  <label for="pm">Add photos or videos</label><input id="pm" type="file" accept="image/*,video/*" multiple>
+  ${state.draftMedia.length?`<p class="small">${state.draftMedia.length} attached <button class="sbtn" data-pclear="1">Clear</button></p>`:""}
   <button class="btn" id="post">Post</button>
-  <p class="muted small"><span class="sim">Simulated: basic word filter only</span></p></div>
+  <p class="muted small"><span class="sim">Simulated: basic word filter only. Media stays in this browser tab</span></p></div>
   <div class="chips">${chips}</div>
-  ${posts.length?posts.map(p=>{const liked=p.likes.includes(u.id);return `<div class="card"><div class="meta"><span><b>${esc(uname(p.authorId))}</b> <span class="muted small">${esc(byId(DATA.users,p.authorId).role)}</span></span><span class="muted small">${esc(p.when)}</span></div><span class="tag ${p.type==="achievement"?"ach":""}">${TYPES[p.type]}</span><p>${esc(p.body)}</p><button class="sbtn" data-like="${p.id}" aria-pressed="${liked}">${liked?"Liked":"Like"} ${p.likes.length}</button></div>`}).join(""):'<p class="muted">No posts here yet. Be the first to share one.</p>'}`;
+  ${posts.length?posts.map(card).join(""):'<p class="muted">No posts here yet. Be the first to share one.</p>'}`;
 }
 function clubsHtml(u){
   const form=`<div class="card"><h3>Start a club</h3><label for="cn">Club name</label><input id="cn"><label for="cd">What is it about?</label><textarea id="cd" rows="2" maxlength="200"></textarea><button class="btn" id="newclub">Create club</button></div>`;
@@ -364,7 +405,9 @@ function clubsHtml(u){
     const vacs=c.vacancies.length?c.vacancies.map(v=>{const joined=v.volunteers.includes(u.id);
       return `<div class="vac"><div><b>${esc(v.title)}</b><div class="muted small">${esc(v.detail)}</div><div class="small">${v.volunteers.length} volunteer${v.volunteers.length===1?"":"s"}${manage&&v.volunteers.length?": "+esc(v.volunteers.map(uname).join(", ")):""}</div></div><div class="acts"><button class="sbtn" data-vol="${c.id}|${v.id}" aria-pressed="${joined}">${joined?"Withdraw":"Volunteer"}</button>${manage?`<button class="sbtn" data-close="${c.id}|${v.id}">Close</button>`:""}</div></div>`}).join(""):'<p class="muted">No open vacancies right now.</p>';
     const add=manage?`<label for="vt-${c.id}">New vacancy</label><input id="vt-${c.id}" placeholder="Poster designer"><input id="vd-${c.id}" placeholder="What will they do?" style="margin-top:6px"><button class="sbtn" data-addvac="${c.id}" style="margin-top:8px">Post vacancy</button>`:"";
-    return `<div class="card"><h3>${esc(c.name)}</h3><p>${esc(c.about)}</p><p class="muted small">Lead: ${esc(uname(c.leadId))}</p>${vacs}${add}</div>`}).join("");
+    const med=c.media||[];
+    return `<div class="card"><h3>${esc(c.name)}</h3><p>${esc(c.about)}</p><p class="muted small">Lead: ${esc(uname(c.leadId))}</p>${vacs}${add}
+    <h3 style="margin-top:14px">Photos and videos</h3>${med.length?mediaHtml(med):'<p class="muted small">Nothing shared yet.</p>'}<label for="cm-${c.id}">Add photos or videos</label><input id="cm-${c.id}" type="file" accept="image/*,video/*" multiple data-clubmedia="${c.id}"></div>`}).join("");
 }
 function campusView(u){
   const t=state.campusTab;
@@ -374,25 +417,34 @@ function bindCampus(root){
   const u=state.user, q=(s,fn)=>root.querySelectorAll(s).forEach(b=>b.onclick=()=>fn(b));
   const val=id=>(root.querySelector("#"+id)||{value:""}).value.trim();
   const fail=m=>{state.msg=m;render();};
-  const club=id=>byId(DATA.clubs,id);
+  const club=id=>byId(DATA.clubs,id),skip="Some files were skipped. Use photos or videos up to 25 MB, four at a time.";
+  const post=id=>{const p=byId(DATA.posts,id);p.likes=p.likes||[];p.dislikes=p.dislikes||[];p.comments=p.comments||[];return p;};
+  const flip=(a,id)=>{const i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);};
+  const pm=root.querySelector("#pm");if(pm)pm.onchange=()=>{const add=pickMedia(pm.files);state.draftMedia=[...state.draftMedia,...add].slice(0,4);state.msg=add.length<pm.files.length?skip:"";render();};
+  root.querySelectorAll("[data-clubmedia]").forEach(i=>i.onchange=()=>{const add=pickMedia(i.files),c=club(i.dataset.clubmedia);c.media=[...(c.media||[]),...add.map(m=>({...m,uid:u.id}))];state.msg=add.length<i.files.length?skip:"";render();});
+  q("[data-pclear]",()=>{state.draftMedia=[];render();});
   q("[data-ctab]",b=>{state.campusTab=b.dataset.ctab;state.msg="";render();});
   q("[data-filter]",b=>{state.feedFilter=b.dataset.filter;render();});
-  q("[data-like]",b=>{const p=byId(DATA.posts,b.dataset.like),i=p.likes.indexOf(u.id);i<0?p.likes.push(u.id):p.likes.splice(i,1);render();});
+  q("[data-like]",b=>{const p=post(b.dataset.like);flip(p.likes,u.id);p.dislikes=p.dislikes.filter(x=>x!==u.id);render();});
+  q("[data-dislike]",b=>{const p=post(b.dataset.dislike);flip(p.dislikes,u.id);p.likes=p.likes.filter(x=>x!==u.id);render();});
+  q("[data-cmt]",b=>{state.openCmt=state.openCmt===b.dataset.cmt?"":b.dataset.cmt;state.msg="";render();});
+  q("[data-cpost]",b=>{const t=val("cin");if(t.length<2)return fail("Write a comment first.");if(BAD.test(t))return fail("This comment may break campus rules. Reword it and try again.");
+    post(b.dataset.cpost).comments.push({uid:u.id,text:t,when:today()});state.msg="";render();});
   q("#post",()=>{
     const body=val("pb"),type=val("pt");state.draft=body;state.draftType=type;
-    if(body.length<5) return fail("Write at least a few words before posting.");
+    if(body.length<5&&!state.draftMedia.length) return fail("Write at least a few words or attach a photo or video.");
     if(BAD.test(body)) return fail("This post may break campus rules. Reword it and try again.");
-    DATA.posts.unshift({id:"p"+Date.now(),authorId:u.id,type,body,when:today(),likes:[]});
-    state.draft="";state.draftType="general";state.msg="";state.feedFilter="all";render();
+    DATA.posts.unshift({id:"p"+Date.now(),authorId:u.id,type,body,when:today(),likes:[],dislikes:[],comments:[],media:state.draftMedia});
+    state.draft="";state.draftType="general";state.draftMedia=[];state.msg="";state.feedFilter="all";render();
   });
-  q("[data-vol]",b=>{const [c,v]=b.dataset.vol.split("|"),vac=club(c).vacancies.find(x=>x.id===v),i=vac.volunteers.indexOf(u.id);i<0?vac.volunteers.push(u.id):vac.volunteers.splice(i,1);render();});
+  q("[data-vol]",b=>{const [c,v]=b.dataset.vol.split("|"),vac=club(c).vacancies.find(x=>x.id===v);flip(vac.volunteers,u.id);render();});
   q("[data-close]",b=>{const [c,v]=b.dataset.close.split("|"),cl=club(c);cl.vacancies=cl.vacancies.filter(x=>x.id!==v);render();});
   q("[data-addvac]",b=>{const id=b.dataset.addvac,title=val("vt-"+id),detail=val("vd-"+id);
     if(title.length<3||detail.length<5) return fail("Add a role title and a short description of the work.");
     club(id).vacancies.push({id:"v"+Date.now(),title,detail,volunteers:[]});state.msg="";render();});
   q("#newclub",()=>{const name=val("cn"),about=val("cd");
     if(name.length<3||about.length<10) return fail("Give the club a name and a one-line description.");
-    DATA.clubs.unshift({id:"cl"+Date.now(),name,leadId:u.id,about,vacancies:[]});state.msg="";render();});
+    DATA.clubs.unshift({id:"cl"+Date.now(),name,leadId:u.id,about,vacancies:[],media:[]});state.msg="";render();});
 }
 /* ===== ACADEMIC: attendance (Ph2-3) + tasks (Ph4) ===== */
 let AM={t:"",m:""}; // one-line status message: t is "ok" or "err"
@@ -412,15 +464,13 @@ const WIN=20000; // QR code rotates every 20 s (simulated signing; real signing 
 const tok=(sid,w)=>{let h=2166136261;for(const ch of sid+":"+w){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36).toUpperCase().padStart(6,"0").slice(-6);};
 const attService={
   start(ttId){DATA.session={id:"S"+Date.now(),ttId,scanned:[]};},
-  mark(u,code,inside){
+  mark(u,inside){
     const s=DATA.session;
     if(!s) return {error:"No lecture is taking attendance right now."};
     const tt=byId(DATA.timetable,s.ttId);
     if(tt.classId!==u.classId) return {error:"You are not enrolled in this class."};
     if(s.scanned.includes(u.id)) return {error:"Already marked present for this lecture."};
     if(!inside) return {error:"You seem to be outside the classroom. Move closer and try again."};
-    const w=Math.floor(Date.now()/WIN);
-    if(![w,w-1].some(x=>tok(s.id,x)===code.trim().toUpperCase())) return {error:"That code is wrong or expired. Read the new code under the QR."};
     s.scanned.push(u.id);return {ok:"Marked present for "+subj(tt.subjectId).short+"."};
   },
   close(){
@@ -435,32 +485,41 @@ function alertText(t){const c=byId(DATA.classes,t.classId),n=DATA.users.filter(x
 const ALERTED=new Set();
 setInterval(()=>{const u=state.user;if(!u||u.role!=="teacher")return;const d=new Date(),day=DAYS[d.getDay()],now=d.getHours()*60+d.getMinutes();
   DATA.timetable.filter(t=>t.teacherId===u.id&&t.day===day).forEach(t=>{const [h,m]=t.start.split(":"),k=t.id+d.toDateString();
-    if(+h*60+ +m-now===10&&!ALERTED.has(k)){ALERTED.add(k);toast(alertText(t));}});},30000);
-function qrSvg(text){try{const q=qrcode(0,"M");q.addData(text);q.make();return q.createSvgTag({cellSize:5,margin:2});}catch(e){return "";}}
-function qrBlock(){const s=DATA.session,w=Math.floor(Date.now()/WIN),code=tok(s.id,w),left=Math.ceil(((w+1)*WIN-Date.now())/1000);
-  return `<div style="background:#fff;display:inline-block;padding:8px;border-radius:10px;max-width:100%">${qrSvg(s.id+"|"+code)}</div><div style="font-family:var(--font-head);font-size:2rem;letter-spacing:.2em">${code}</div><p class="muted small">New code in ${left}s</p>`;}
+    if(+h*60+ +m-now===10&&!ALERTED.has(k)){ALERTED.add(k);sendAlert(t);}});},30000);
+
+
 let tmr;
-function startTimer(){clearInterval(tmr);tmr=setInterval(()=>{const b=document.getElementById("qrbox");if(!b||!DATA.session){clearInterval(tmr);return;}
-  b.innerHTML=qrBlock();document.getElementById("cnt").textContent=DATA.session.scanned.length;document.getElementById("who").textContent=DATA.session.scanned.map(uname).join(", ")||"Nobody yet";},1000);}
+function startTimer(){clearInterval(tmr);tmr=setInterval(()=>{const c=document.getElementById("cnt");if(!c||!DATA.session){clearInterval(tmr);return;}
+  c.textContent=DATA.session.scanned.length;document.getElementById("who").textContent=DATA.session.scanned.map(uname).join(", ")||"Nobody yet";},2000);}
 function attView(u){
   if(u.role==="teacher") return teacherAtt(u);
   const rows=subsOf(u.classId).map(s=>{const h=DATA.history[u.id][s.id],c=calcAttendance(h.held,h.attended);
     const msg=c.needed?`Attend the next ${c.needed} lecture${c.needed>1?"s":""} in a row to reach 75%.`:(c.bunk?`You can miss ${c.bunk} more and stay at 75%.`:"You are exactly at 75%. Don’t miss the next one.");
     return `<div class="card"><div class="meta"><b>${esc(s.name)}</b><b style="color:${c.pct>=75?"var(--ok)":"var(--bad)"}">${c.pct.toFixed(0)}%</b></div><div class="bar"><i style="width:${Math.min(100,c.pct)}%"></i></div><p class="muted small">${h.attended} of ${h.held} lectures. ${msg}</p></div>`}).join("");
-  return `<h2>Attendance</h2><div class="card"><h3>Mark attendance</h3><p class="muted small">${DATA.session?"A lecture is open. Enter the code shown under the teacher’s QR.":"No lecture is open right now."}</p>
-  <label for="ac">Code under the QR</label><input id="ac" maxlength="6" autocomplete="off">
+  return `<h2>Attendance</h2><div class="card"><h3>Mark attendance</h3><p class="muted small">${DATA.session?"A lecture is open. Verify yourself to mark present.":"No lecture is open right now."}</p>
   <label><input type="checkbox" id="inside" checked style="width:auto;min-height:0"> I am inside the classroom</label>
-  <button class="btn" id="mark">Mark present</button>${amHtml()}<p><span class="sim">Simulated camera and location: type the code, untick the box to test the geofence</span></p></div>${rows}`;
+  <button class="btn" data-fmark="face">Mark present with face</button><button class="btn" data-fmark="bio">Mark present with fingerprint</button>${bmHtml()}
+  <p class="muted small">The first time, your face template (numbers, not photos) or fingerprint setup is saved on this device only.</p>
+  <details><summary class="small"><b>Biometric settings</b></summary><p class="small muted">You can remove what this device saved at any time.</p><button class="sbtn" data-fdel="1">Delete face data</button> <button class="sbtn" data-bdel="1">Forget fingerprint setup</button></details>
+  <p><span class="sim">Simulated location. No liveness check: a photo can fool the face match. Tier B adds server checks</span></p></div>${rows}`;
 }
 function teacherAtt(u){
   const s=DATA.session,mine=DATA.timetable.filter(t=>t.teacherId===u.id);
   if(!mine.length&&!s) return `<h2>Attendance</h2><div class="card"><p class="muted">No lectures are assigned to you yet. An admin adds your timetable.</p></div>`;
-  if(!s) return `<h2>Attendance</h2><div class="card"><h3>Start a lecture</h3><label for="slot">Lecture</label><select id="slot">${mine.map(t=>`<option value="${t.id}">${esc(subj(t.subjectId).short)} ${t.day} ${t.start}</option>`).join("")}</select><button class="btn" id="start">Start attendance</button>${amHtml()}</div><div class="card"><h3>Pre-lecture alert</h3><p class="muted small">You get this 10 minutes before each lecture.</p><button class="sbtn" data-prev="1">Preview the alert</button></div>`;
-  const tt=byId(DATA.timetable,s.ttId),total=DATA.users.filter(x=>x.classId===tt.classId&&x.status==="approved").length;
-  return `<h2>Attendance</h2><div class="card" style="text-align:center"><h3>${esc(subj(tt.subjectId).short)} is open</h3><div id="qrbox">${qrBlock()}</div></div>
+  const opts=mine.map(t=>`<option value="${t.id}">${esc(subj(t.subjectId).short)} ${t.day} ${t.start}</option>`).join("");
+  if(!s) return `<h2>Attendance</h2><div class="card"><h3>Start a lecture</h3><p class="muted small">Students mark themselves present with face or fingerprint.</p><label for="slot">Lecture</label><select id="slot">${opts}</select><button class="btn" id="start">Start attendance</button>${amHtml()}</div>
+  <div class="card"><h3>Lecture alert</h3><p class="muted small">Send your students a heads-up 10 minutes before a lecture. It is also sent for you automatically.</p><label for="aslot">Lecture</label><select id="aslot">${opts}</select><button class="sbtn" data-prev="1" style="margin-top:10px">Send alert to students</button></div>`;
+  const tt=byId(DATA.timetable,s.ttId),total=studentsOf(tt.classId).length;
+  return `<h2>Attendance</h2><div class="card"><h3>${esc(subj(tt.subjectId).short)} is open</h3><p class="muted small">Students verify with face or fingerprint. The list below updates by itself.</p></div>
   <div class="card"><h3>Present: <span id="cnt">${s.scanned.length}</span> of ${total}</h3><p id="who" class="muted small">${esc(s.scanned.map(uname).join(", ")||"Nobody yet")}</p>
-  <button class="sbtn" data-sim="1">Simulate a student scan</button> <button class="btn" id="close">Close and save</button></div>`;
+  <button class="sbtn" data-sim="1">Simulate a student check-in</button> <button class="btn" id="close">Close and save</button></div>`;
 }
+function sendAlert(t){const n=studentsOf(t.classId).length;
+  DATA.alerts.unshift({classId:t.classId,text:`${subj(t.subjectId).short} with ${uname(t.teacherId)} starts at ${t.start} in room ${t.room}. About 10 minutes to go.`,when:new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})});
+  toast("Alert sent to "+n+" student"+(n===1?"":"s"));}
+function alertsHtml(u){if(u.role!=="student")return "";const a=DATA.alerts.filter(x=>x.classId===u.classId).slice(0,3);
+  return a.length?`<div class="card"><h3>Lecture alerts</h3>${a.map(x=>`<div class="row"><span>${esc(x.text)}</span><span class="muted small">${esc(x.when)}</span></div>`).join("")}</div>`:"";}
+DATA.alerts=[];
 function workView(u){
   if(u.role!=="student") return teacherWork(u);
   const items=DATA.assignments.filter(a=>subj(a.subjectId).classId===u.classId).map(a=>{
@@ -483,11 +542,10 @@ function bindAcademic(root){
   const u=state.user,q=(s,fn)=>root.querySelectorAll(s).forEach(b=>b.onclick=()=>fn(b));
   const val=id=>(root.querySelector("#"+id)||{value:""}).value.trim();
   const say=(t,m)=>{AM={t,m};render();};
-  q("#mark",()=>{const r=attService.mark(u,val("ac"),root.querySelector("#inside").checked);say(r.error?"err":"ok",r.error||r.ok);});
-  q("#start",()=>{attService.start(val("slot"));AM.m="";render();});
+    q("#start",()=>{attService.start(val("slot"));AM.m="";render();});
   q("#close",()=>{attService.close();say("ok","Saved. Student percentages are updated.");});
   q("[data-sim]",()=>{const s=DATA.session,tt=byId(DATA.timetable,s.ttId),n=DATA.users.find(x=>x.role==="student"&&x.status==="approved"&&x.classId===tt.classId&&!s.scanned.includes(x.id));if(n)s.scanned.push(n.id);render();});
-  q("[data-prev]",()=>toast(alertText(DATA.timetable.find(t=>t.teacherId===u.id))));
+  q("[data-prev]",()=>{const t=byId(DATA.timetable,val("aslot"));if(t)sendAlert(t);});
   q("[data-sub]",b=>{const id=b.dataset.sub,text=val("sub-"+id),a=byId(DATA.assignments,id);
     if(text.length<3) return say("err","Write your answer or paste a link before submitting.");
     DATA.submissions.push({aid:id,uid:u.id,text,at:iso(),late:!!a.due&&iso()>a.due});if(!(a.due&&iso()>a.due))addFlag(u.id,1,"On-time submission: "+a.title,"system");say("ok","Submitted.");});
@@ -588,7 +646,7 @@ Object.assign(DATA,{
   messages:[{id:"m1",ch:"class:c2",uid:"t1",text:"Assignment 1 is due next Wednesday. Ask here if anything is unclear.",when:"27 Oct"},{id:"m2",ch:"common",uid:"u2",text:"Anyone up for a study group on Sunday?",when:"27 Oct"},{id:"m3",ch:"tcom",uid:"t2",text:"Can we swap the Friday afternoon slot?",when:"26 Oct"}],
   flags:[]
 });
-let CH={ch:"class",busy:false};
+let CH={ch:"class",busy:false,media:[]};
 // A flag is +1 (green) or -1 (red). Always shows a reason and a source, and an admin can reverse it.
 function addFlag(uid,delta,reason,source){DATA.flags.unshift({id:"f"+Date.now()+Math.random().toString(36).slice(2,5),uid,delta,reason,source,when:today(),reversed:false});const p=byId(DATA.users,uid);if(p&&p.role==="student")p.behaviour=(p.behaviour||0)+delta;}
 const HARD=/\b(fuck\w*|shit|bitch|bastard|asshole)\b/i, SOFT=/\b(idiot|stupid|loser|shut up|hate you|dumb|kill|die)\b/i;
@@ -616,14 +674,14 @@ DATA.messages.forEach(m=>{if(m.text)DEC[m.id]=m.text;});
 (async()=>{try{for(const m of DATA.messages){if(m.text){Object.assign(m,await encMsg(m.ch,m.text));delete m.text;}}}catch(e){}})();
 function chatView(u){
   const chs=channelsFor(u);if(!chs.some(c=>c.id===CH.ch))CH.ch=chs[0].id;
-  const msgs=DATA.messages.filter(m=>m.ch===CH.ch).slice(-30),last=msgs[msgs.length-1];
+  const msgs=DATA.messages.filter(m=>m.ch===CH.ch).slice(-30),mem=membersOf(CH.ch);
   const miss=msgs.filter(m=>DEC[m.id]===undefined&&m.ct);
   if(miss.length)Promise.all(miss.map(async m=>{try{DEC[m.id]=await decMsg(m);}catch(e){DEC[m.id]="[could not decrypt]";}})).then(render);
   return `<h2>Chat</h2><div class="chips">${chs.map(c=>`<button class="chip" data-ch="${c.id}" aria-pressed="${c.id===CH.ch}">${esc(c.name)}</button>`).join("")}</div>
-  <p class="muted small">Online now: ${esc(u.name)} (simulated presence). Messages are encrypted.</p>
-  <div class="card">${msgs.map(m=>`<div class="row"><div><b>${esc(uname(m.uid))}</b> <span class="muted small">${esc(m.when)}</span><div>${esc(DEC[m.id]??"Decrypting…")}</div></div></div>`).join("")||'<p class="muted">No messages yet.</p>'}</div>
-  <div class="card"><label for="cm">Message</label><input id="cm" maxlength="300" autocomplete="off"><button class="btn" id="csend">${CH.busy?"Checking…":"Send"}</button>${amHtml()}<p class="muted small"><span class="sim">Checked on your device before sending</span></p></div>
-  `;
+  <details class="card"><summary><b>Members (${mem.length})</b></summary>${mem.map(m=>`<div class="row"><span><span class="dot ${m.id===u.id?"on":""}"></span>${esc(m.name)}</span><span class="muted small">${m.role==="teacher"?"Teacher":"Student"}</span></div>`).join("")}<p class="muted small">Green dot: you. Presence for others is simulated.</p></details>
+  <div class="card">${msgs.map(m=>`<div class="row"><div style="min-width:0"><b>${esc(uname(m.uid))}</b> <span class="muted small">${esc(m.when)}</span><div>${esc(DEC[m.id]??"Decrypting…")}</div>${mediaHtml(m.media)}</div></div>`).join("")||'<p class="muted">No messages yet.</p>'}</div>
+  <div class="card"><label for="cm">Message</label><input id="cm" maxlength="300" autocomplete="off"><label for="cmedia">Add photos or videos</label><input id="cmedia" type="file" accept="image/*,video/*" multiple>
+  ${CH.media.length?`<p class="small">${CH.media.length} attached <button class="sbtn" data-cclear="1">Clear</button></p>`:""}<button class="btn" id="csend">${CH.busy?"Checking…":"Send"}</button>${amHtml()}<p class="muted small"><span class="sim">Text is checked on your device and stored encrypted. Photos and videos are not encrypted in this demo</span></p></div>`;
 }
 function modView(){
   const fl=DATA.flags;
@@ -638,14 +696,16 @@ function bindPhase6(root){
   const u=state.user,q=(s,fn)=>root.querySelectorAll(s).forEach(b=>b.onclick=()=>fn(b));
   const val=id=>(root.querySelector("#"+id)||{value:""}).value.trim();
   const say=(t,m)=>{AM={t,m};render();};
-  q("[data-ch]",b=>{CH.ch=b.dataset.ch;AM.m="";render();});
+  q("[data-ch]",b=>{CH.ch=b.dataset.ch;CH.media=[];AM.m="";render();});
+  const cmi=root.querySelector("#cmedia");if(cmi)cmi.onchange=()=>{const add=pickMedia(cmi.files);CH.media=[...CH.media,...add].slice(0,4);AM=add.length<cmi.files.length?{t:"err",m:"Some files were skipped. Use photos or videos up to 25 MB, four at a time."}:{t:"",m:""};render();};
+  q("[data-cclear]",()=>{CH.media=[];render();});
   q("#csend",async()=>{
-    const t=val("cm");if(CH.busy)return;if(!t)return say("err","Type a message first.");
+    const t=val("cm");if(CH.busy)return;if(!t&&!CH.media.length)return say("err","Type a message or attach a photo or video first.");
     CH.busy=true;render();
-    const r=await moderationService.check(t);CH.busy=false;
+    const r=t?await moderationService.check(t):{label:"ok",by:"system"};CH.busy=false;
     if(r.label!=="ok"){addFlag(u.id,-1,"Message blocked: "+r.label,r.by);return say("err","Message not sent ("+r.label+"). A flag was logged and an admin can review it.");}
     let e;try{e=await encMsg(CH.ch,t);}catch(x){return say("err","Encryption is not available in this browser, so the message was not sent.");}
-    const nm={id:"m"+Date.now(),ch:CH.ch,uid:u.id,when:today(),...e};DEC[nm.id]=t;DATA.messages.push(nm);AM.m="";render();
+    const nm={id:"m"+Date.now(),ch:CH.ch,uid:u.id,when:today(),media:CH.media,...e};DEC[nm.id]=t;DATA.messages.push(nm);CH.media=[];AM.m="";render();
   });
   q("[data-rev]",b=>{const f=DATA.flags.find(x=>x.id===b.dataset.rev),p=byId(DATA.users,f.uid);f.reversed=true;if(p&&p.role==="student")p.behaviour-=f.delta;say("ok","Flag reversed.");});
 }
@@ -765,47 +825,75 @@ const bioService={
     await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:unb64(id)}],userVerification:"required",timeout:60000}});
   }
 };
-function bioHtml(u){
-  const f=!!faceStore.get(u.id),w=!!bioId(u);
-  return `<div class="card"><h3>Face and biometric check</h3><p class="muted small">Enter the code under the QR above, then verify yourself to mark attendance.</p>
-  <p class="small">Face: <b>${f?"enrolled":"not enrolled"}</b>. Device biometric: <b>${w?"set up":"not set up"}</b></p>
-  <label><input type="checkbox" id="fcons" style="width:auto;min-height:0"> I agree to keep my face template on this device only. I can delete it at any time.</label>
-  <p><button class="sbtn" data-face="enrol">Enrol my face</button> ${f?'<button class="sbtn" data-face="del">Delete face data</button> ':""}<button class="sbtn" data-bio="1">Set up fingerprint or screen lock</button></p>
-  <button class="btn" data-fmark="face">Verify face and mark present</button><button class="btn" data-fmark="bio">Verify fingerprint and mark present</button>${bmHtml()}
-  <p class="muted small"><span class="sim">No liveness check: a photo can fool the face match. Tier B adds server checks</span></p></div>`;
-}
+
 function bindBio(root){
   const u=state.user,q=(s,fn)=>root.querySelectorAll(s).forEach(b=>b.onclick=()=>fn(b));
   const say=(t,m)=>{BM={t,m};render();};
-  const why=e=>({NotAllowedError:"The fingerprint or camera prompt was cancelled, timed out or blocked. If you are inside the Claude page, open the GitHub Pages link instead. Also check that this device has a screen lock or fingerprint set up.",SecurityError:"This page is not allowed to use this feature. Open the https GitHub Pages link in Chrome or Safari.",NotSupportedError:"This device or browser does not support fingerprint sign-in here.",InvalidStateError:"This device is already set up. Try the verify button.",NotFoundError:"No camera was found."}[e.name]||e.message||"That did not work.");
+  const why=e=>({NotAllowedError:"The fingerprint or camera prompt was cancelled, timed out or blocked. If you are inside the Claude page, open the GitHub Pages link instead. Also check that this device has a screen lock or fingerprint set up.",SecurityError:"This page is not allowed to use this feature. Open the https GitHub Pages link in Chrome or Safari.",NotSupportedError:"This device or browser does not support fingerprint sign-in here.",InvalidStateError:"This device is already set up. Try again.",NotFoundError:"No camera was found."}[e.name]||e.message||"That did not work.");
   const run=async(fn,ok)=>{try{await fn();say("ok",ok);}catch(e){say("err",why(e));}};
-  q("[data-face]",b=>{
-    if(b.dataset.face==="del"){faceStore.del(u.id);return say("ok","Face data deleted.");}
-    if(!root.querySelector("#fcons").checked)return say("err","Tick the consent box first.");
-    run(async()=>{faceStore.set(u.id,await captureFace("Look at the camera to enrol",3));},"Face enrolled on this device.");
-  });
-  q("[data-bio]",()=>run(()=>bioService.enrol(u),"Device biometric set up."));
+  q("[data-fdel]",()=>{faceStore.del(u.id);say("ok","Face data deleted from this device.");});
+  q("[data-bdel]",()=>{delete BIO[u.id];try{localStorage.removeItem(bioKey(u.id));}catch(e){}say("ok","Fingerprint setup forgotten on this device.");});
   q("[data-fmark]",b=>run(async()=>{
     if(!DATA.session)throw new Error("No lecture is taking attendance right now.");
-    const code=root.querySelector("#ac").value,inside=root.querySelector("#inside").checked;
-    if(b.dataset.fmark==="face")await verifyFace(u);else await bioService.verify(u);
-    const r=attService.mark(u,code,inside);if(r.error)throw new Error(r.error);
+    const inside=root.querySelector("#inside").checked;
+    if(b.dataset.fmark==="face"){if(!faceStore.get(u.id))faceStore.set(u.id,await captureFace("Look at the camera to set up your face",3));await verifyFace(u);}
+    else{if(!bioId(u))await bioService.enrol(u);await bioService.verify(u);}
+    const r=attService.mark(u,inside);if(r.error)throw new Error(r.error);
   },"Verified. Attendance marked."));
 }
+/* ===== DOCUMENTS: students upload, only the admin can open ===== */
+DATA.docs=[];
+const VAULT={key:null,until:0};
+async function vaultKey(){return VAULT.key||(VAULT.key=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]));}
+const DOC_TYPES=["ID proof","Marksheet","Admission form","Fee receipt","Other"];
+async function confirmPassword(u,pw){
+  if(API.on){try{await API.call("/api/auth/login",{method:"POST",body:{role:u.role,login:u.login,password:pw}});return true;}catch(e){return false;}}
+  return !!pw&&u.pw===pw;}
+function docsView(u){
+  const mine=DATA.docs.filter(d=>d.ownerId===u.id);
+  return `<h2>Documents</h2><p class="muted">Upload your documents here. They are locked in the system and only the admin can open them.</p>
+  <div class="card"><h3>Upload a document</h3><label for="dt">Type</label><select id="dt">${DOC_TYPES.map(t=>`<option>${t}</option>`).join("")}</select>
+  <label for="df">File (PDF or image, up to 5 MB)</label><input id="df" type="file" accept="application/pdf,image/*">
+  <label for="dpw">Your login password</label><input id="dpw" type="password" autocomplete="current-password">
+  <button class="btn" id="dup">Upload securely</button>${amHtml()}</div>
+  <div class="card"><h3>Your uploads</h3>${mine.length?mine.map(d=>`<div class="row"><span><b>${esc(d.type)}</b> <span class="muted small">${esc(d.name)}</span></span><span class="muted small">${esc(d.when)}</span></div>`).join(""):'<p class="muted">Nothing uploaded yet.</p>'}<p class="muted small">Only the admin can open these files. <span class="sim">Demo grade: encrypted inside this page and lost on refresh</span></p></div>`;
+}
+function adminDocsView(){
+  const open=VAULT.until>Date.now(),by={};DATA.docs.forEach(d=>(by[d.ownerId]=by[d.ownerId]||[]).push(d));
+  return `<h2>Documents</h2>${amHtml()}
+  <div class="card"><h3>${open?"Vault unlocked":"Vault locked"}</h3>${open?'<button class="sbtn" id="vlock">Lock now</button><p class="muted small">It locks itself after 5 minutes.</p>':'<label for="vpw">Enter your admin password to open documents</label><input id="vpw" type="password" autocomplete="current-password"><button class="btn" id="vunlock">Unlock</button>'}</div>
+  ${Object.keys(by).length?Object.entries(by).map(([id,ds])=>`<div class="card"><h3>${esc(uname(id))}</h3>${ds.map(d=>`<div class="row"><span><b>${esc(d.type)}</b> <span class="muted small">${esc(d.name)}, ${esc(d.when)}</span></span>${open?`<button class="sbtn" data-dopen="${d.id}">Open</button>`:'<span class="muted small">Locked</span>'}</div>`).join("")}</div>`).join(""):'<div class="card"><p class="muted">No documents uploaded yet.</p></div>'}`;
+}
+function bindDocs(root){
+  const u=state.user,q=(s,fn)=>root.querySelectorAll(s).forEach(b=>b.onclick=()=>fn(b));
+  const val=id=>(root.querySelector("#"+id)||{value:""}).value;
+  const say=(t,m)=>{AM={t,m};render();};
+  q("#dup",async()=>{
+    const f=root.querySelector("#df").files[0];
+    if(!f)return say("err","Choose a file first.");
+    if(f.size>5e6)return say("err","That file is over 5 MB.");
+    if(!/^(application\/pdf|image\/)/.test(f.type))return say("err","Upload a PDF or an image.");
+    if(!(await confirmPassword(u,val("dpw"))))return say("err","That password is not correct.");
+    try{const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await vaultKey(),await f.arrayBuffer());
+      DATA.docs.unshift({id:"d"+Date.now(),ownerId:u.id,type:val("dt"),name:f.name,mime:f.type,when:today(),iv,ct});say("ok","Uploaded and locked. Only the admin can open it.");}
+    catch(e){say("err","Encryption is not available in this browser, so nothing was uploaded.");}
+  });
+  q("#vunlock",async()=>{if(await confirmPassword(u,val("vpw"))){VAULT.until=Date.now()+300000;say("ok","Vault unlocked for 5 minutes.");}else say("err","That password is not correct.");});
+  q("#vlock",()=>{VAULT.until=0;say("ok","Vault locked.");});
+  q("[data-dopen]",async b=>{
+    if(VAULT.until<=Date.now())return say("err","Unlock the vault first.");
+    const d=DATA.docs.find(x=>x.id===b.dataset.dopen);
+    try{const buf=await crypto.subtle.decrypt({name:"AES-GCM",iv:d.iv},await vaultKey(),d.ct),url=URL.createObjectURL(new Blob([buf],{type:d.mime})),a=document.createElement("a");
+      a.href=url;a.target="_blank";a.rel="noopener";a.download=d.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+    catch(e){say("err","Could not open that document.");}
+  });
+}
 function screen(){
-  const u=state.user, item=NAV[u.role].find(n=>n[0]===state.tab)||NAV[u.role][0];
-  if(item[0]==="chat") return chatView(u)+videoHtml(u);
-  if(item[0]==="mod") return modView();
-  if(item[0]==="classes") return classesView(u);
-  if(item[0]==="tutor") return tutorView(u);
-  if(item[0]==="appr") return apprView();
-  if(item[0]==="fees") return feesView();
-  if(item[0]==="bcast") return bcastView();
-  if(item[0]==="att") return attView(u)+(u.role==="student"?bioHtml(u):"");
-  if(item[0]==="work") return workView(u);
-  if(item[0]==="campus") return campusView(u);
-  if(item[0]==="home") return {student:studentHome,teacher:teacherHome,admin:adminHome}[u.role](u)+annHtml(u);
-  return placeholder(item[1],item[3]);
+  const u=state.user,item=NAV[u.role].find(n=>n[0]===state.tab)||NAV[u.role][0];
+  const R={chat:()=>chatView(u),mod:modView,classes:()=>classesView(u),tutor:()=>tutorView(u),appr:apprView,fees:feesView,bcast:bcastView,att:()=>attView(u),
+    work:()=>workView(u).replace("</h2>","</h2>"+videoHtml(u)),campus:()=>campusView(u),people:peopleView,docs:()=>u.role==="admin"?adminDocsView():docsView(u),
+    home:()=>({student:studentHome,teacher:teacherHome,admin:adminHome}[u.role](u)+annHtml(u)+alertsHtml(u))};
+  return (R[item[0]]||(()=>placeholder(item[1],item[3])))();
 }
 
 /* ========== 6. RENDER ========== */
@@ -857,12 +945,16 @@ function loginView(){
   <div class="tabs two" role="group" aria-label="Sign in or create account"><button data-mode="signin" aria-pressed="${!su}">Sign in</button><button data-mode="signup" aria-pressed="${su}">Create account</button></div>
   ${form}</div></section></div>`;
 }
+const ICON_MENU='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 function appView(){
-  const u=state.user,av=esc(ini(u.name));
+  const u=state.user,av=esc(ini(u.name)),nv=NAV[u.role],main=nv.filter(n=>!n[4]),more=nv.filter(n=>n[4]);
+  const btn=n=>`<button data-tab="${n[0]}" ${n[0]===state.tab?'aria-current="page"':""}>${n[2]}${n[1]}</button>`;
   return `<div class="app"><nav class="bottom" aria-label="Main"><div class="side-brand">${MARK}<span>EduSync</span></div>
-  <div class="inner">${NAV[u.role].map(n=>`<button data-tab="${n[0]}" ${n[0]===state.tab?'aria-current="page"':""}>${n[2]}${n[1]}</button>`).join("")}</div>
+  <div class="inner">${main.map(btn).join("")}</div>
+  <div class="more"><div class="more-h">More</div>${more.map(btn).join("")}</div>
   <div class="side-user"><span class="avatar" aria-hidden="true">${av}</span><div><b>${esc(u.name)}</b><div class="muted small">${u.role}</div></div></div></nav>
-  <div class="col"><header class="top"><span class="logo">${MARK}EduSync</span><span class="sp"></span><span class="pill">${u.role}</span>
+  ${state.menu?`<div class="scrim" id="scrim"></div><aside class="drawer" aria-label="More"><div class="side-brand2">${MARK}<b>EduSync</b></div>${more.map(btn).join("")}</aside>`:""}
+  <div class="col"><header class="top"><button class="icon-btn menu" id="menu" aria-label="Open menu" aria-expanded="${!!state.menu}">${ICON_MENU}</button><span class="logo">${MARK}EduSync</span><span class="sp"></span><span class="pill">${u.role}</span>
   <button class="icon-btn" id="theme" aria-label="Switch light or dark theme">${ICON_THEME}</button><button class="icon-btn" id="out" aria-label="Sign out">${ICON_OUT}</button><span class="avatar" aria-hidden="true">${av}</span></header>
   <main>${screen()}</main></div></div>`;
 }
@@ -891,7 +983,9 @@ function render(){
       state.mode="signin";state.f={};state.error="";state.notice="Account created for "+r.user.name+". An admin must approve it before you can sign in.";render();};
     root.querySelectorAll("input").forEach(i=>i.onkeydown=e=>{if(e.key==="Enter")(sg?sg.onclick():go());});
   }else{
-    root.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;state.msg="";AM.m="";BM.m="";render();window.scrollTo(0,0);if(API.on&&state.tab==="appr")loadPending();});
+    root.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;state.menu=false;state.msg="";AM.m="";BM.m="";render();window.scrollTo(0,0);if(API.on&&state.tab==="appr")loadPending();});
+    document.getElementById("menu").onclick=()=>{state.menu=!state.menu;render();};
+    const sc=document.getElementById("scrim");if(sc)sc.onclick=()=>{state.menu=false;render();};
     document.getElementById("out").onclick=()=>{if(API.on&&API.token)API.call("/api/auth/logout",{method:"POST"}).catch(()=>{});API.token="";state.user=null;render();};
     bindCampus(root);
     bindAcademic(root);
@@ -899,6 +993,7 @@ function render(){
     bindPhase6(root);
     bindVideo(root);
     bindBio(root);
+    bindDocs(root);
     document.getElementById("theme").onclick=()=>{
       const h=document.documentElement;
       const dark=h.dataset.theme?h.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
