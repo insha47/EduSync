@@ -2,7 +2,7 @@
 
 > Update this file at the END of every working session. Paste it back into the Claude Project knowledge so the next chat knows where you are.
 
-**Last updated:** 2026-10-28
+**Last updated:** 2026-12-08
 **Current phase:** Phases 1–7 and 9 (partly) built; awaiting your testing in a real browser.
 **Target:** Tier A demo as a published Claude artifact
 **Live demo:** https://claude.ai/artifact/HkXnQ51EHwLsVJnLYuv73Z
@@ -109,6 +109,28 @@
 
 ## Next Session — Start Here
 1. Test everything on a real phone and laptop; list every error.
-2. Run `git pull origin main`, start the FastAPI demo, add `README.md`, then `git add .`, `git commit`, `git push`.
+2. Run `git pull origin main`, replace `edusync.html`, add `README.md`, then `git add .`, `git commit`, `git push`.
 3. Ask Claude to fix the bugs, then build the Jitsi video launcher and upload/post approval.
 4. Record the demo video and submit.
+
+
+## Update 2026-12-08 — server added
+- [x] backend/core.py rules + backend/app.py FastAPI (accounts, attendance with server-checked code, tasks, fees, announcements)
+- [x] 26 rule tests pass (backend/test_core.py); HTTP tests in backend/test_app.py are written but not yet run
+- [x] Frontend: Server mode (sign in, create account, admin approvals) with automatic Demo mode fallback
+- [x] Repo layout: frontend/ is the single copy of the app; root index.html redirects to it
+- [x] Candy theme, 4 courses (BScIT, BAMMC, MBBS, BA), 13 teachers, create account
+- [ ] Wire attendance, tasks, fees, broadcast into the screens through the API
+- [ ] Face and fingerprint checks verified on the server; real HTTPS hosting
+- Known: syllabus topics are placeholders; new teachers have no timetable
+
+## Update 2026-12-09 — roles and layout
+- [x] Side menu: bottom bar is Home, Attendance, Campus, Chat; Tasks, Tutor, Documents (student) and Classes, Tasks (teacher) are in the side menu
+- [x] Admin: Campus removed; People page (student + teacher info); Home shows subjects with their teachers; Documents vault
+- [x] Documents: students upload with their login password, only the admin can open (admin password needed to unlock). Demo grade: lives in the page, lost on refresh
+- [x] Attendance: face / fingerprint is the only way (QR and code removed); first use sets up the face template or fingerprint
+- [x] Teacher: alerts are sent to students; common room removed from teacher chats
+- [x] Campus: like, dislike, comments, photos and videos in feed and clubs; chat has members list and photo/video attachments
+- [x] Online lectures moved from Chat to Tasks
+- [ ] Server: attendance API still needs the rotating code; decide whether to keep it as a second check
+- [ ] Documents, media and alerts are in-page only (not saved on the server yet)
