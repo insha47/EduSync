@@ -6,6 +6,7 @@ app.py turns these functions into the HTTP API.
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -496,6 +497,14 @@ def llm_call(messages, json_mode=False):
     if r.status_code == 429:
         raise Fail(503, "The tutor is busy right now. Try again in a minute.")
     if r.status_code != 200:
+        try:
+            detail = str(r.json()["error"]["message"])
+        except (KeyError, TypeError, ValueError):
+            detail = r.text
+        detail = detail.replace(key, "***")[:300]
+        logging.getLogger("uvicorn.error").warning("Groq answered %s: %s", r.status_code, detail)   # shows in the server window only
+        if r.status_code in (400, 404) and "model" in detail.lower():
+            raise Fail(502, "The tutor's AI model is not available. Ask the admin to set EDUSYNC_GROQ_MODEL to a current model.")
         raise Fail(502, "The tutor service had a problem. Try again.")
     try:
         return r.json()["choices"][0]["message"]["content"].strip()

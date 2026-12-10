@@ -305,3 +305,64 @@ def test_env_file_is_read_without_overwriting_real_settings():
         os.environ["EDUSYNC_TEST_B"] = "kept"
         core.load_env(d)
     assert os.environ["EDUSYNC_TEST_A"] == "one" and os.environ["EDUSYNC_TEST_B"] == "kept"
+
+
+# ----- the real Groq call, with a stand-in for the internet -----
+class FakeResponse:
+    def __init__(self, status, body=None, text=""):
+        self.status_code, self._body, self.text = status, body, text
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("no json")
+        return self._body
+
+
+def with_fake_groq(response):
+    import os
+    import sys
+    import types
+    fake = types.ModuleType("httpx")
+
+    class HTTPError(Exception):
+        pass
+    fake.HTTPError = HTTPError
+    fake.post = lambda *a, **k: response
+    saved_mod, saved_key = sys.modules.get("httpx"), os.environ.get("GROQ_API_KEY")
+    sys.modules["httpx"], os.environ["GROQ_API_KEY"] = fake, "gsk_test_key"
+    return saved_mod, saved_key
+
+
+def undo_fake_groq(saved):
+    import os
+    import sys
+    if saved[0] is None:
+        sys.modules.pop("httpx", None)
+    else:
+        sys.modules["httpx"] = saved[0]
+    if saved[1] is None:
+        os.environ.pop("GROQ_API_KEY", None)
+    else:
+        os.environ["GROQ_API_KEY"] = saved[1]
+
+
+def test_groq_replies_and_errors_are_translated_for_students():
+    msgs = [{"role": "user", "content": "hi"}]
+    cases = [
+        (FakeResponse(200, {"choices": [{"message": {"content": "  Hello  "}}]}), None, "Hello"),
+        (FakeResponse(401, {}), 502, "rejected the server's key"),
+        (FakeResponse(429, {}), 503, "busy"),
+        (FakeResponse(400, {"error": {"message": "The model `old-model` has been decommissioned"}}), 502, "model is not available"),
+        (FakeResponse(404, {"error": {"message": "model gsk_test_key not found"}}), 502, "model is not available"),
+        (FakeResponse(500, None, "oops"), 502, "had a problem"),
+        (FakeResponse(200, {"nope": 1}), 502, "could not be read"),
+    ]
+    for resp, status, expect in cases:
+        saved = with_fake_groq(resp)
+        try:
+            if status is None:
+                assert ORIGINAL_LLM(msgs) == expect
+            else:
+                assert expect in fails(ORIGINAL_LLM, status, msgs)
+        finally:
+            undo_fake_groq(saved)
