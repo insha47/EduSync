@@ -571,7 +571,7 @@ const aiTutorService={
     const k=mode+tkey(sid,unit,topic)+(q||"");if(TC[k])return TC[k];
     if(API.on){const d=await API.call("/api/tutor",{method:"POST",body:{subject_id:sid,unit,topic,mode,question:q||""}});return TC[k]=mode==="quiz"?d.quiz:d.text;} // the server asks Groq; the key never reaches this page
     const sample=window.claude&&claude.use?await claude.use("sample"):null;
-    if(!sample)throw new Error("the AI tutor needs the Ask Claude permission, which is not available in this view.");
+    if(!sample)throw new Error("the AI tutor needs the EduSync server, which is not connected on this page. It works when the server is running on your computer, or on the Claude link.");
     const sys=this.prompt(sid)+` Current topic: ${topic} (${unit}).`;
     let r;
     if(mode==="quiz"){r=await sample.json(sys+" Return only a JSON array of 3 multiple-choice questions. Each item has keys q, options (4 strings), answer (index 0 to 3) and why.",{cache:false});if(!Array.isArray(r)||!r.length)throw new Error("the quiz came back in the wrong shape. Try again.");}
