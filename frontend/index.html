@@ -258,6 +258,7 @@ const subj=id=>byId(DATA.subjects,id);
 const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
 /* ========== 2. SERVICES ========== */
+const BUILD="2026-12-11";
 const API={on:false,token:"",pending:[],
   async call(path,opt={}){
     const r=await fetch(path,{method:opt.method||"GET",headers:{"Content-Type":"application/json",...(this.token?{Authorization:"Bearer "+this.token}:{})},body:opt.body?JSON.stringify(opt.body):undefined});
@@ -939,7 +940,7 @@ function loginView(){
   <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
   ${state.notice?`<div class="okm" role="status">${esc(state.notice)}</div>`:""}<div class="err" id="err" role="alert">${esc(state.error)}</div>
   <button class="btn" id="go">Sign in</button>
-  <div class="hint">Demo login: ${hints[state.role]}<br><span class="sim">${API.on?"Server connected: real accounts":"Demo mode: no server, data resets on refresh"}</span></div>`;
+  <div class="hint">Demo login: ${hints[state.role]}<br><span class="sim">${API.on?"Server connected: real accounts":"Demo mode: no server, data resets on refresh"}</span><br><span class="small">Version ${BUILD}</span></div>`;
   return `<div class="auth"><aside class="auth-art"><div class="brand">${MARK}<span>EduSync</span></div><h1>One campus.<br>One smart platform.</h1><p>Attendance, assignments, an AI tutor and safe chat for students, teachers and admins.</p>
   <ul><li>Rotating QR plus face or fingerprint check</li><li>Syllabus-grounded AI tutor</li><li>Encrypted, moderated chat</li></ul></aside>
   <section class="auth-form"><div class="login"><h2>${su?"Create your account":"Welcome back"}</h2><p class="muted">${su?"Join your course on EduSync.":"Sign in to continue."}</p>
