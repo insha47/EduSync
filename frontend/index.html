@@ -1198,7 +1198,10 @@
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
     /* ========== 2. SERVICES ========== */
-    const BUILD = "2026-12-11";
+    const BUILD = "2026-12-14";
+    // Optional: the address of your free tutor service (tutor-worker/worker.js on Cloudflare), e.g. "https://edusync-tutor.yourname.workers.dev".
+    // It is only an address. The Groq key stays secret inside that service and must never be pasted into this file.
+    const TUTOR_URL = "";
     const API = {
       on: false, token: "", pending: [],
       async call(path, opt = {}) {
@@ -1475,7 +1478,7 @@
   <label><input type="checkbox" id="inside" checked style="width:auto;min-height:0"> I am inside the classroom</label>
   <button class="btn" data-fmark="face">Mark present with face</button><button class="btn" data-fmark="bio">Mark present with fingerprint</button>${bmHtml()}
   <p class="muted small">The first time, your face template (numbers, not photos) or fingerprint setup is saved on this device only.</p>
-  <details><summary class="small"><b>Biometric settings</b></summary><p class="small muted">You can remove what this device saved at any time.</p><button class="sbtn" data-fdel="1">Delete face data</button> <button class="sbtn" data-bdel="1">Forget fingerprint setup</button></details>
+  <details ${faceStore.get(u.id) ? "" : "open"}><summary class="small"><b>Biometric settings</b></summary><p class="small">Face: <b>${faceStore.get(u.id) ? "saved on this device" : "not saved"}</b>. Fingerprint: <b>${bioId(u) ? "set up" : "not set up"}</b></p><p class="small muted">Tapping a Set up button saves your face template (numbers, not photos) or fingerprint setup on this device only. You can delete it again at any time.</p><button class="sbtn" data-fnew="1">Set up my face</button> <button class="sbtn" data-bnew="1">Set up fingerprint</button><p><button class="sbtn" data-fdel="1">Delete face data</button> <button class="sbtn" data-bdel="1">Forget fingerprint setup</button></p></details>
   <p><span class="sim">Simulated location. No liveness check: a photo can fool the face match. Tier B adds server checks</span></p></div>${rows}`;
     }
     function teacherAtt(u) {
@@ -1554,6 +1557,12 @@
       async run(mode, sid, unit, topic, q) {
         const k = mode + tkey(sid, unit, topic) + (q || ""); if (TC[k]) return TC[k];
         if (API.on) { const d = await API.call("/api/tutor", { method: "POST", body: { subject_id: sid, unit, topic, mode, question: q || "" } }); return TC[k] = mode === "quiz" ? d.quiz : d.text; } // the server asks Groq; the key never reaches this page
+        if (TUTOR_URL) {
+          const r = await fetch(TUTOR_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject: subj(sid).name, unit, topic, mode, question: q || "" }) });
+          let d = null; try { d = await r.json(); } catch (e) { }
+          if (!r.ok) throw new Error(d && typeof d.detail === "string" ? d.detail : "The tutor did not answer. Try again.");
+          return TC[k] = mode === "quiz" ? d.quiz : d.text;
+        }
         const sample = window.claude && claude.use ? await claude.use("sample") : null;
         if (!sample) throw new Error("the AI tutor needs the EduSync server, which is not connected on this page. It works when the server is running on your computer, or on the Claude link.");
         const sys = this.prompt(sid) + ` Current topic: ${topic} (${unit}).`;
@@ -1588,7 +1597,7 @@
     <label for="tq">Ask about this topic</label><input id="tq" placeholder="Why does normalization matter?"><button class="sbtn" data-tm="ask" style="margin-top:8px">Ask</button></div>${quiz}${score}`;
       }
       return `<h2>AI tutor</h2><label for="tsub">Subject</label><select id="tsub">${subsOf(u.classId).map(s => `<option value="${s.id}" ${s.id === TU.sid ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>
-  <div class="card" style="margin-top:12px"><div class="meta"><b>Syllabus progress</b><b>${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div>${rows}</div>${panel}<p><span class="sim">${API.on ? "AI answers come from the EduSync server" : "Demo mode: AI answers come from Claude via the page"}</span></p>`;
+  <div class="card" style="margin-top:12px"><div class="meta"><b>Syllabus progress</b><b>${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div>${rows}</div>${panel}<p><span class="sim">${API.on ? "AI answers come from the EduSync server" : TUTOR_URL ? "AI answers come from the EduSync tutor service" : "Demo mode: AI answers come from Claude via the page"}</span></p>`;
     }
     /* ===== PHASE 7: admin ===== */
     Object.assign(DATA, { fees: { u1: { total: 50000, paid: 50000, due: "2026-12-31" }, u2: { total: 30000, paid: 10000, due: "2026-12-31" }, u3: { total: 150000, paid: 75000, due: "2026-11-30" }, u4: { total: 45000, paid: 0, due: "2026-12-31" } }, announcements: [{ to: "all", text: "Welcome to EduSync. The semester fee deadline is 31 December.", when: "8 Dec" }] });
@@ -1762,7 +1771,7 @@
     }
     /* ===== BIOMETRIC ATTENDANCE: face match + device biometric (WebAuthn) ===== */
     let BM = { t: "", m: "" };
-    const bmHtml = () => BM.m ? `<div class="${BM.t === "ok" ? "okm" : "err"}" role="alert">${esc(BM.m)}</div>` : "";
+    const bmHtml = () => BM.m ? `<div class="${BM.t === "ok" || BM.t === "info" ? "okm" : "err"}" role="alert">${esc(BM.m)}</div>` : "";
     const FACE = {}, BIO = {};
     const FM = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/";
     let modelsReady = null;
@@ -1825,8 +1834,10 @@
       const say = (t, m) => { BM = { t, m }; render(); };
       const why = e => ({ NotAllowedError: "The fingerprint or camera prompt was cancelled, timed out or blocked. If you are inside the Claude page, open the GitHub Pages link instead. Also check that this device has a screen lock or fingerprint set up.", SecurityError: "This page is not allowed to use this feature. Open the https GitHub Pages link in Chrome or Safari.", NotSupportedError: "This device or browser does not support fingerprint sign-in here.", InvalidStateError: "This device is already set up. Try again.", NotFoundError: "No camera was found." }[e.name] || e.message || "That did not work.");
       const run = async (fn, ok) => { try { await fn(); say("ok", ok); } catch (e) { say("err", why(e)); } };
-      q("[data-fdel]", () => { faceStore.del(u.id); say("ok", "Face data deleted from this device."); });
-      q("[data-bdel]", () => { delete BIO[u.id]; try { localStorage.removeItem(bioKey(u.id)); } catch (e) { } say("ok", "Fingerprint setup forgotten on this device."); });
+      q("[data-fnew]", () => run(async () => { faceStore.set(u.id, await captureFace("Look at the camera to set up your face", 3)); }, "Face saved on this device. You can now mark attendance with it."));
+      q("[data-bnew]", () => run(() => bioService.enrol(u), "Fingerprint set up on this device."));
+      q("[data-fdel]", () => { faceStore.del(u.id); say("info", "Face data deleted from this device. Tap Set up my face to add a new one."); });
+      q("[data-bdel]", () => { delete BIO[u.id]; try { localStorage.removeItem(bioKey(u.id)); } catch (e) { } say("info", "Fingerprint setup forgotten on this device. Tap Set up fingerprint to add it again."); });
       q("[data-fmark]", b => run(async () => {
         if (!DATA.session) throw new Error("No lecture is taking attendance right now.");
         const inside = root.querySelector("#inside").checked;
